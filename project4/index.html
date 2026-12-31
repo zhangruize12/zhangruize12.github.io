@@ -376,6 +376,60 @@ const SFX_BUFFERS = { click: null, drag: null, flick: null };
 let HIT_FX_TINTED = null;
 const HIT_FX_COLS = 5, HIT_FX_ROWS = 6;
 
+const DB_NAME = 'pgr_sim_db';
+const DB_VERSION = 1;
+let dbPromise = null;
+
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if(!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+async function cachePut(key, blob){
+  try{
+    const db = await openDB();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put(blob, key);
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+  }catch(e){ console.warn('cachePut failed', key, e); }
+}
+
+async function cacheGet(key){
+  try{
+    const db = await openDB();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readonly');
+      const req = tx.objectStore('files').get(key);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => rej(req.error);
+    });
+  }catch(e){ return null; }
+}
+
+async function cacheDelete(key){
+  try{
+    const db = await openDB();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').delete(key);
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+  }catch(e){}
+}
+
 function ensureAudioContext(){
   if(!audioCtx){
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -416,7 +470,10 @@ function loadImageUrl(key, url){
       const w = img.naturalWidth || img.width || 1;
       const h = img.naturalHeight || img.height || 1;
       ASSET_ASPECT[key] = w / h;
-      if(key === 'hit_fx') tintHitFx(img);
+      if(key === 'hit_fx'){
+  HIT_FX_TINTED = tintHitFx(img, '#ffdf6b');        // Perfect 金色
+  HIT_FX_TINTED_GOOD = tintHitFx(img, '#4fc3f7');   // Good 蓝色
+}
       resolve(true);
     };
     img.onerror = () => resolve(false);
@@ -606,7 +663,11 @@ document.getElementById('btn-res').onclick = () => {
         const zip = await JSZip.loadAsync(zipFile);
         const ok = await loadResourcesFromZip(zip);
         toast(ok ? '资源包导入成功' : 'zip 内未找到有效图片');
+        if(ok){
+            await cachePut('res_zip_' + zipFile.name, zipFile);
+        }
       }catch(e){ toast('资源包解压失败'); }
+      
       return;
     }
     let loaded = 0;
@@ -628,6 +689,7 @@ document.getElementById('btn-res').onclick = () => {
       toast('未识别到有效资源文件');
     }
   };
+  
   inp.click();
 };
 
@@ -1248,26 +1310,22 @@ function refreshRowSelection(){
   let moved = false;
   let downIdx = -1;
 
-  function selectByCenter(){
-    if(!S.songs.length) return;
-    const listRect = listEl.getBoundingClientRect();
-    const listCenter = (listRect.top + listRect.bottom) / 2;
-    const rows = listEl.querySelectorAll('.song-row');
-    let bestIdx = -1;
-    let bestDist = Infinity;
-    rows.forEach((row, idx) => {
-      const r = row.getBoundingClientRect();
-      const c = (r.top + r.bottom) / 2;
-      const d = Math.abs(c - listCenter);
-      if(d < bestDist){
-        bestDist = d;
-        bestIdx = idx;
-      }
-    });
-    if(bestIdx >= 0 && S.songs[bestIdx] && S.songs[bestIdx] !== S.current){
-      selectSong(S.songs[bestIdx], true);
-    }
+function selectByCenter(){
+  if(!S.songs.length) return;
+  const listRect = listEl.getBoundingClientRect();
+  const listCenter = (listRect.top + listRect.bottom) / 2;
+  const rows = listEl.querySelectorAll('.song-row');
+  let bestIdx = -1, bestDist = Infinity;
+  rows.forEach((row, idx) => {
+    const r = row.getBoundingClientRect();
+    const c = (r.top + r.bottom) / 2;
+    const d = Math.abs(c - listCenter);
+    if(d < bestDist){ bestDist = d; bestIdx = idx; }
+  });
+  if(bestIdx >= 0 && S.songs[bestIdx] && S.songs[bestIdx] !== S.current){
+    selectSong(S.songs[bestIdx], true);
   }
+}
 
   listEl.addEventListener('pointerdown', (e) => {
     if(e.button !== undefined && e.button !== 0) return;
@@ -1393,10 +1451,13 @@ function selectSong(song, fromDrag){
   updateBestInfo();
   updateStartBtn();
 
-  if(fromDrag){
-    refreshRowSelection();
-    if(diffChanged) S._dragDiffChanged = true;
-  }else{
+if(fromDrag){
+  refreshRowSelection();
+  if(diffChanged){
+    renderSongList();          // 立即按新难度重排序
+    centerRowInList(S.current); // 保持选中行居中
+  }
+}else{
     if(diffChanged){
       renderSongList();
       centerRowInList(song);
@@ -1498,10 +1559,11 @@ function bindGameInput(){
     const pid = 'p_' + e.pointerId;
     const cp = clientToCanvas(e.clientX, e.clientY);
     S.activePointers.set(pid, {
-      downTime: performance.now(),
-      x: cp.x,
-      y: cp.y,
-      hasPos: true
+    downTime: performance.now(),
+    downPos: { x: cp.x, y: cp.y },
+    x: cp.x,
+    y: cp.y,
+    hasPos: true
     });
     handlePress(pid);
   }, { passive: false });
@@ -1586,19 +1648,28 @@ function handlePress(pid){
   if(S.autoPlay) return;
   const pointer = S.activePointers.get(pid);
   const time = getChartTime();
+
+  // 优先级权重：数值越大优先级越高
+  const PRIORITY = { 2: 5, 3: 4, 1: 3, 4: 1 }; // Hold > Flick > Tap > Drag
+
   let best = null;
-  let bestAbs = 999;
+  let bestScore = -Infinity;
 
   for(const n of S.chart.allNotes){
     if(n.graded || n.isFake) continue;
-    if(n.type === 4) continue;
+    if(n.type === 4 || n.type === 3) continue; // Drag/Flick 不在 down 时判
     if(!pointInNoteJudgeArea(n, pointer, time)) continue;
+
     const dt = time - n.startSec;
     const abs = Math.abs(dt);
     if(abs > JUDGE.BAD) continue;
     if(n.type === 2 && n.holding) continue;
-    if(abs < bestAbs){
-      bestAbs = abs;
+
+    // 综合评分：优先级权重高者优先，同优先级取时间差更小者
+    const priority = PRIORITY[n.type] || 0;
+    const score = priority * 1000 - abs * 1000;
+    if(score > bestScore){
+      bestScore = score;
       best = n;
     }
   }
@@ -1612,29 +1683,54 @@ function handlePress(pid){
     best.holding = true;
     best.holdSource = pid;
     playSfx('click');
-    spawnHitFx(best, time);
-  }else if(best.type === 3){
-    gradeNote(best, grade);
-    playSfx('flick');
-    spawnHitFx(best, time);
+    spawnHitFx(best, time, grade);
   }else{
     gradeNote(best, grade);
     playSfx('click');
-    spawnHitFx(best, time);
+    spawnHitFx(best, time, grade);
   }
 }
 
 function handleDragSwipe(pid){
   if(S.autoPlay) return;
   const pointer = S.activePointers.get(pid);
+  if(!pointer || !pointer.hasPos) return;
   const time = getChartTime();
+
+  // Drag：在判定窗口内触碰到即命中
   for(const n of S.chart.allNotes){
     if(n.graded || n.isFake || n.type !== 4) continue;
     if(!pointInNoteJudgeArea(n, pointer, time)) continue;
     if(Math.abs(time - n.startSec) <= JUDGE.GOOD){
       gradeNote(n, 'Perfect');
       playSfx('drag');
-      spawnHitFx(n, time);
+      spawnHitFx(n, time, 'Perfect');
+    }
+  }
+
+  // Flick：滑动时判定，使用起划点/轨迹
+  for(const n of S.chart.allNotes){
+    if(n.graded || n.isFake || n.type !== 3) continue;
+    const dt = time - n.startSec;
+    if(Math.abs(dt) > JUDGE.GOOD) continue;
+
+    // 优先用起划点判断
+    const downPos = pointer.downPos;
+    let hit = false;
+    if(downPos){
+      hit = pointInNoteJudgeArea(n, { ...pointer, x: downPos.x, y: downPos.y, hasPos: true }, time);
+    }
+    // 起划点未命中时，用当前滑动位置再判一次（轨迹判定）
+    if(!hit){
+      hit = pointInNoteJudgeArea(n, pointer, time);
+    }
+    if(hit){
+      const grade = judgeByDelta(dt);
+      if(grade){
+        gradeNote(n, grade);
+        playSfx('flick');
+        spawnHitFx(n, time, 'Perfect');
+      }
     }
   }
 }
@@ -1649,11 +1745,12 @@ function handleRelease(pid){
   }
 }
 
-function spawnHitFx(n, time){
+function spawnHitFx(n, time, grade){
   S.hitEffects.push({
     note: n,
     born: time,
-    dur: 0.42
+    dur: 0.42,
+    grade: grade || 'Perfect'
   });
 }
 
@@ -1668,7 +1765,7 @@ function updateJudgments(time){
         else if(n.type === 3) playSfx('flick');
         else if(n.type === 4) playSfx('drag');
         else playSfx('click');
-        spawnHitFx(n, time);
+        spawnHitFx(n, time, 'Perfect');
       }
       continue;
     }
@@ -1685,7 +1782,7 @@ function updateJudgments(time){
         n.holding = false;
         n.holdSource = null;
         gradeNote(n, 'Perfect');
-        spawnHitFx(n, time);
+        spawnHitFx(n, time, 'Perfect');
       }
       continue;
     }
@@ -1918,7 +2015,7 @@ function renderGame(time, states){
     const col = frameIdx % HIT_FX_COLS;
     const row = Math.floor(frameIdx / HIT_FX_COLS);
 
-    const sheet = HIT_FX_TINTED || ASSETS.hit_fx;
+    const sheet = (fx.grade === 'Good' ? HIT_FX_TINTED_GOOD : HIT_FX_TINTED) || ASSETS.hit_fx;
     ctx.save();
     ctx.translate(pos.px, pos.py);
     ctx.rotate(pos.rad);
@@ -1949,7 +2046,13 @@ function renderGame(time, states){
 function computeScoreInfo(){
   const total = S.totalNotes || 1;
   const acc = Math.min(100, (S.scoreUnits / (total * 100)) * 100);
-  const score = Math.round(acc / 100 * 1000000);
+
+  // 准确率分（90 万）
+  const accScore = acc / 100 * 900000;
+  // 连击分（10 万）
+  const comboScore = (S.maxCombo / total) * 100000;
+
+  const score = Math.min(1000000, Math.round(accScore + comboScore));
   return { acc, score };
 }
 
@@ -2289,7 +2392,7 @@ async function importPez(file, silentSelect){
       coverUrl: coverBlob ? URL.createObjectURL(coverBlob) : null,
       diffs
     };
-
+    await cachePut('pez_' + file.name, file);
     const merged = mergeSong(song);
 
     if(!silentSelect){
@@ -2489,6 +2592,30 @@ window.addEventListener('resize', () => {
   if(S.current) centerRowInList(S.current);
 });
 
+async function restoreCache(){
+  try{
+    const db = await openDB();
+    const keys = await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readonly');
+      const req = tx.objectStore('files').getAllKeys();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => rej(req.error);
+    });
+    for(const key of keys){
+      const blob = await cacheGet(key);
+      if(!blob) continue;
+      if(key.startsWith('pez_')){
+        const fname = key.slice(4);
+        const file = new File([blob], fname, { type: 'application/zip' });
+        await importPez(file, true);
+      }else if(key.startsWith('res_zip_')){
+        const zip = await JSZip.loadAsync(blob);
+        await loadResourcesFromZip(zip);
+      }
+    }
+  }catch(e){ console.warn('restoreCache failed', e); }
+}
+
 async function init(){
   renderSongList();
   updateListPadding();
@@ -2501,6 +2628,8 @@ async function init(){
 
   await loadDefaultResources();
   await loadAllCharts();
+  await restoreCache();
+  renderSongList()
 }
 
 window.addEventListener('DOMContentLoaded', init);
