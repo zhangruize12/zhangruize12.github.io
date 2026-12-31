@@ -144,27 +144,19 @@
     border-left:18px solid #111;margin-left:6px}
 
   /* ========== 游玩界面 ========== */
-#game-screen{position:fixed;inset:0;display:none;background:#000;z-index:60;touch-action:none}
-
-#game-bg{
-  position:absolute;
-  inset:-40px;
-  z-index:0;
-  background:#000 center/cover no-repeat;
-  filter:blur(28px);
-  transform:scale(1.12);
-  opacity:.6;
-  pointer-events:none;
-}
-
-#game-canvas{
-  position:relative;
-  z-index:1;
-  width:100%;
-  height:100%;
-  display:block;
-  background:transparent;
-}#hud{position:absolute;inset:0;pointer-events:none;
+  #game-screen{position:fixed;inset:0;display:none;background:#000;z-index:60;touch-action:none}
+  #game-bg{
+    position:absolute;
+    inset:-40px;
+    z-index:0;
+    background:#000 center/cover no-repeat;
+    filter:blur(28px);
+    transform:scale(1.12);
+    opacity:.6;
+    pointer-events:none;
+  }
+  #game-canvas{position:relative;z-index:1;width:100%;height:100%;display:block;background:transparent}
+  #hud{position:absolute;inset:0;z-index:2;pointer-events:none;
     display:flex;flex-direction:column;justify-content:space-between;
     padding:14px 18px}
   .hud-top{position:relative;display:flex;align-items:flex-start;justify-content:space-between}
@@ -273,10 +265,12 @@
       延迟调整：<span id="offset-label"></span>
     </div>
     <input id="offset-range" type="range" min="-200" max="200" step="1" style="width:100%;">
+
     <div style="font-size:13px;color:#bbb;margin:16px 0 4px;display:flex;align-items:center;justify-content:space-between;">
-    <span>背景曲绘虚化</span>
-    <input id="bg-cover-toggle" type="checkbox" style="width:18px;height:18px;">
+      <span>背景曲绘虚化</span>
+      <input id="bg-cover-toggle" type="checkbox" style="width:18px;height:18px;">
     </div>
+
     <button class="btn btn-primary" id="settings-close" style="margin-top:18px;">关闭</button>
   </div>
 </div>
@@ -320,8 +314,8 @@
       分数 <b id="result-score">1000000</b><br>
       准确率 <b id="result-acc">100.00%</b><br>
       最大连击 <b id="result-combo">0</b><br>
-      <div id="result-newbest" style="min-height:18px;color:#ffd166;font-size:12px;font-weight:700;"></div>
       <span style="color:#888">Perfect <b id="r-perfect">0</b> · Good <b id="r-good">0</b> · Bad <b id="r-bad">0</b> · Miss <b id="r-miss">0</b></span>
+      <div id="result-newbest" style="min-height:18px;color:#ffd166;font-size:12px;font-weight:700;"></div>
     </div>
     <button class="btn btn-primary" id="result-back">返回选歌</button>
   </div>
@@ -359,17 +353,14 @@ const FALLBACK_AUDIO_URLS = {
   flick: ['./assets/flick.mp3', './assets/flick.ogg']
 };
 
-/* 判定线下落视觉速度：
+/* speed=10 时每秒移动 720 逻辑像素：
    buildFloorTables 中 normalized = raw / 5.0，
-   speed=10 时 normalized=2，配合 BASE_PPS=360，
-   每秒移动 720 逻辑像素。 */
+   speed=10 时 normalized=2，BASE_PPS=360 -> 720 */
 const BASE_PPS = 360;
 
 const DEFAULT_LINE_LENGTH = 2000;
 
-/* 音符纹理参考像素比例：
-   _mh 版本尺寸 1089x160，上一版中 160px 对应 44 * sy，
-   因此 1px = 44 * sy / 160。非 _mh（989x60）也使用同一像素比例。 */
+/* 音符纹理参考像素比例 */
 const NOTE_REF_H = 160;
 const NOTE_MH_DRAW_H = 44;
 const DEFAULT_NOTE_SCALE = 0.1;
@@ -383,7 +374,89 @@ const ASSET_META = {
 const HIT_FX_DRAW_SIZE = 256;
 
 /* ============================================================
-   1. 资源系统
+   1. IndexedDB 缓存
+   ============================================================ */
+const DB_NAME = 'pgr_sim_db';
+const DB_VERSION = 1;
+let dbPromise = null;
+
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if(!db.objectStoreNames.contains('files')){
+        db.createObjectStore('files');
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+async function cachePut(key, blobOrFile){
+  try{
+    const db = await openDB();
+    let payload;
+    if(blobOrFile && typeof blobOrFile.arrayBuffer === 'function'){
+      const data = await blobOrFile.arrayBuffer();
+      payload = {
+        name: blobOrFile.name || '',
+        type: blobOrFile.type || 'application/octet-stream',
+        data
+      };
+    }else{
+      payload = blobOrFile;
+    }
+    await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put(payload, key);
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+  }catch(e){
+    console.warn('cachePut failed:', key, e);
+  }
+}
+
+async function cacheGetBlob(key){
+  try{
+    const db = await openDB();
+    const payload = await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readonly');
+      const req = tx.objectStore('files').get(key);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => rej(req.error);
+    });
+    if(!payload) return null;
+    if(payload instanceof Blob) return payload;
+    if(payload && payload.data){
+      return new Blob([payload.data], { type: payload.type || 'application/octet-stream' });
+    }
+    return null;
+  }catch(e){
+    return null;
+  }
+}
+
+async function cacheKeys(){
+  try{
+    const db = await openDB();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readonly');
+      const req = tx.objectStore('files').getAllKeys();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => rej(req.error);
+    });
+  }catch(e){
+    return [];
+  }
+}
+
+/* ============================================================
+   2. 资源系统
    ============================================================ */
 const ASSETS = {
   click: null, click_mh: null,
@@ -397,6 +470,61 @@ const ASSET_ASPECT = {};
 let audioCtx = null;
 const SFX_BUFFERS = { click: null, drag: null, flick: null };
 const SFX_HTML_POOLS = { click: [], drag: [], flick: [] };
+
+let HIT_FX_TINTED = null;
+let HIT_FX_TINTED_GOOD = null;
+const HIT_FX_COLS = 5, HIT_FX_ROWS = 6;
+
+function ensureAudioContext(){
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(AC) audioCtx = new AC();
+  }
+  if(audioCtx && audioCtx.state === 'suspended'){
+    audioCtx.resume().catch(()=>{});
+  }
+  return audioCtx;
+}
+
+function updateResStatus(text){
+  const el = document.getElementById('res-status');
+  if(el) el.textContent = '资源: ' + text;
+}
+
+function tintHitFx(img, color){
+  try{
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color || '#ffdf6b';
+    g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }catch(e){
+    return img;
+  }
+}
+
+function loadImageUrl(key, url){
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      ASSETS[key] = img;
+      const w = img.naturalWidth || img.width || 1;
+      const h = img.naturalHeight || img.height || 1;
+      ASSET_ASPECT[key] = w / h;
+      if(key === 'hit_fx'){
+        HIT_FX_TINTED = tintHitFx(img, '#ffdf6b');
+        HIT_FX_TINTED_GOOD = tintHitFx(img, '#4fc3f7');
+      }
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
 
 function setupHtmlAudioPool(key, url){
   try{
@@ -425,178 +553,12 @@ function playHtmlSfx(key){
     return false;
   }
 }
-let HIT_FX_TINTED = null;
-const HIT_FX_COLS = 5, HIT_FX_ROWS = 6;
-
-const DB_NAME = 'pgr_sim_db';
-const DB_VERSION = 1;
-let dbPromise = null;
-
-function openDB(){
-  if(dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if(!db.objectStoreNames.contains('files')) db.createObjectStore('files');
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  return dbPromise;
-}
-
-async function cachePut(key, blob){
-  try{
-    const db = await openDB();
-    await new Promise((res, rej) => {
-      const tx = db.transaction('files', 'readwrite');
-      tx.objectStore('files').put(blob, key);
-      tx.oncomplete = res;
-      tx.onerror = () => rej(tx.error);
-    });
-  }catch(e){ console.warn('cachePut failed', key, e); }
-}
-
-async function cacheGet(key){
-  try{
-    const db = await openDB();
-    return await new Promise((res, rej) => {
-      const tx = db.transaction('files', 'readonly');
-      const req = tx.objectStore('files').get(key);
-      req.onsuccess = () => res(req.result || null);
-      req.onerror = () => rej(req.error);
-    });
-  }catch(e){ return null; }
-}
-
-async function cacheDelete(key){
-  try{
-    const db = await openDB();
-    await new Promise((res, rej) => {
-      const tx = db.transaction('files', 'readwrite');
-      tx.objectStore('files').delete(key);
-      tx.oncomplete = res;
-      tx.onerror = () => rej(tx.error);
-    });
-  }catch(e){}
-}
-
-function ensureAudioContext(){
-  if(!audioCtx){
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if(AC) audioCtx = new AC();
-  }
-  if(audioCtx && audioCtx.state === 'suspended'){
-    audioCtx.resume().catch(()=>{});
-  }
-  return audioCtx;
-}
-
-function openDB(){
-  if(dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if(!db.objectStoreNames.contains('files')){
-        db.createObjectStore('files');
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  return dbPromise;
-}
-
-async function cachePut(key, blob){
-  try{
-    const db = await openDB();
-    await new Promise((res, rej) => {
-      const tx = db.transaction('files', 'readwrite');
-      tx.objectStore('files').put(blob, key);
-      tx.oncomplete = res;
-      tx.onerror = () => rej(tx.error);
-    });
-  }catch(e){
-    console.warn('cachePut failed:', key, e);
-  }
-}
-
-async function cacheGet(key){
-  try{
-    const db = await openDB();
-    return await new Promise((res, rej) => {
-      const tx = db.transaction('files', 'readonly');
-      const req = tx.objectStore('files').get(key);
-      req.onsuccess = () => res(req.result || null);
-      req.onerror = () => rej(req.error);
-    });
-  }catch(e){
-    return null;
-  }
-}
-
-async function cacheKeys(){
-  try{
-    const db = await openDB();
-    return await new Promise((res, rej) => {
-      const tx = db.transaction('files', 'readonly');
-      const req = tx.objectStore('files').getAllKeys();
-      req.onsuccess = () => res(req.result || []);
-      req.onerror = () => rej(req.error);
-    });
-  }catch(e){
-    return [];
-  }
-}
-
-function updateResStatus(text){
-  const el = document.getElementById('res-status');
-  if(el) el.textContent = '资源: ' + text;
-}
-
-function tintHitFx(img){
-  try{
-    const c = document.createElement('canvas');
-    c.width = img.naturalWidth || img.width;
-    c.height = img.naturalHeight || img.height;
-    const g = c.getContext('2d');
-    g.drawImage(img, 0, 0);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = '#ffdf6b';
-    g.fillRect(0, 0, c.width, c.height);
-    HIT_FX_TINTED = c;
-  }catch(e){
-    HIT_FX_TINTED = img;
-  }
-}
-
-function loadImageUrl(key, url){
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      ASSETS[key] = img;
-      const w = img.naturalWidth || img.width || 1;
-      const h = img.naturalHeight || img.height || 1;
-      ASSET_ASPECT[key] = w / h;
-      if(key === 'hit_fx'){
-  HIT_FX_TINTED = tintHitFx(img, '#ffdf6b');        // Perfect 金色
-  HIT_FX_TINTED_GOOD = tintHitFx(img, '#4fc3f7');   // Good 蓝色
-}
-      resolve(true);
-    };
-    img.onerror = () => resolve(false);
-    img.src = url;
-  });
-}
 
 async function loadAudioBufferFromUrl(key, url){
   try{
     const resp = await fetch(url);
     if(!resp.ok) return false;
 
-    // 无论 decode 是否成功，都建立 HTMLAudio 兜底池
     setupHtmlAudioPool(key, url);
 
     const buf = await resp.arrayBuffer();
@@ -640,22 +602,18 @@ async function loadAudioBufferFromBlob(key, blob){
 
 function playSfx(type){
   const ctxA = ensureAudioContext();
-
   if(ctxA && ctxA.state === 'suspended'){
     ctxA.resume().catch(()=>{});
   }
 
   const buf = SFX_BUFFERS[type] || SFX_BUFFERS.click;
-
   if(ctxA && buf){
     try{
       const src = ctxA.createBufferSource();
       src.buffer = buf;
-
       const gain = ctxA.createGain();
       gain.gain.value = 0.8;
       src.connect(gain).connect(ctxA.destination);
-
       if(ctxA.state === 'running'){
         src.start(0);
       }else{
@@ -665,10 +623,8 @@ function playSfx(type){
     }catch(e){}
   }
 
-  // WebAudio 不可用时用 HTMLAudio 池
   if(playHtmlSfx(type)) return;
 
-  // 最后兜底：合成短音
   if(ctxA){
     try{
       const osc = ctxA.createOscillator();
@@ -720,15 +676,14 @@ async function loadResourcesFromZip(zip){
     if(ok) loadedCount++;
   }
 
-for(const key of ['click','drag','flick']){
-  const mp3 = names.find(n => normalizeZipName(n) === `${key}.mp3`);
-  const ogg = names.find(n => normalizeZipName(n) === `${key}.ogg`);
-  const hit = mp3 || ogg;
-  if(!hit) continue;
-
-  const blob = await zip.files[hit].async('blob');
-  await loadAudioBufferFromBlob(key, blob);
-}
+  for(const key of ['click','drag','flick']){
+    const mp3 = names.find(n => normalizeZipName(n) === `${key}.mp3`);
+    const ogg = names.find(n => normalizeZipName(n) === `${key}.ogg`);
+    const hit = mp3 || ogg;
+    if(!hit) continue;
+    const blob = await zip.files[hit].async('blob');
+    await loadAudioBufferFromBlob(key, blob);
+  }
 
   if(loadedCount > 0){
     updateResStatus('资源包已加载');
@@ -777,6 +732,13 @@ async function loadDefaultResources(){
         const resp = await fetch(url);
         if(resp.ok){
           const buf = await resp.arrayBuffer();
+
+          // 缓存默认资源包
+          try{
+            const zipBlob = new Blob([buf], { type: 'application/zip' });
+            await cachePut('res_zip_default.zip', zipBlob);
+          }catch(e){}
+
           const zip = await JSZip.loadAsync(buf);
           const ok = await loadResourcesFromZip(zip);
           if(ok) return;
@@ -807,25 +769,26 @@ document.getElementById('btn-res').onclick = () => {
       try{
         const zip = await JSZip.loadAsync(zipFile);
         const ok = await loadResourcesFromZip(zip);
-        toast(ok ? '资源包导入成功' : 'zip 内未找到有效图片');
         if(ok){
-            await cachePut('res_zip_' + zipFile.name, zipFile);
+          await cachePut('res_zip_' + zipFile.name, zipFile);
+          toast('资源包导入成功');
+        }else{
+          toast('zip 内未找到有效图片');
         }
       }catch(e){ toast('资源包解压失败'); }
-      
       return;
     }
     let loaded = 0;
     for(const f of files){
       const bn = f.name.toLowerCase();
-      const key = bn.replace(/\.(png|ogg)$/, '');
+      const key = bn.replace(/\.(png|ogg|mp3)$/, '');
       if(bn.endsWith('.png') && key in ASSETS){
         const url = URL.createObjectURL(f);
         if(await loadImageUrl(key, url)) loaded++;
-}else if((bn.endsWith('.ogg') || bn.endsWith('.mp3')) &&
-         (key === 'click' || key === 'drag' || key === 'flick')){
-  await loadAudioBufferFromBlob(key, f);
-}
+      }else if((bn.endsWith('.ogg') || bn.endsWith('.mp3')) &&
+               (key === 'click' || key === 'drag' || key === 'flick')){
+        await loadAudioBufferFromBlob(key, f);
+      }
     }
     if(loaded > 0){
       updateResStatus('散装资源已手动导入');
@@ -834,7 +797,6 @@ document.getElementById('btn-res').onclick = () => {
       toast('未识别到有效资源文件');
     }
   };
-  
   inp.click();
 };
 
@@ -850,14 +812,17 @@ window.addEventListener('drop', async e => {
       try{
         const zip = await JSZip.loadAsync(f);
         const ok = await loadResourcesFromZip(zip);
-        if(ok) toast('拖入资源包加载成功');
+        if(ok){
+          await cachePut('res_zip_' + f.name, f);
+          toast('拖入资源包加载成功');
+        }
       }catch(err){ toast('拖入 zip 解压失败'); }
     }
   }
 });
 
 /* ============================================================
-   2. 全局状态
+   3. 全局状态
    ============================================================ */
 const S = {
   songs: [],
@@ -884,6 +849,13 @@ const S = {
   hitEffects: [],
   activePointers: new Map(),
 
+  // 性能游标
+  missCursor: 0,
+  autoCursor: 0,
+  holdingNotes: [],
+  _lastScoreText: '',
+  _lastComboText: '',
+
   noteScale: (() => {
     const v = parseFloat(localStorage.getItem('pgr_note_scale'));
     return Number.isFinite(v) ? v : DEFAULT_NOTE_SCALE;
@@ -895,18 +867,19 @@ const S = {
   })(),
 
   bgCoverEnabled: (() => {
-  const v = localStorage.getItem('pgr_bg_cover');
-  if(v === null) return true;
-  return v === '1' || v === 'true';
-})(),
+    const v = localStorage.getItem('pgr_bg_cover');
+    if(v === null) return true;
+    return v === '1' || v === 'true';
+  })(),
 };
 
 let previewAudio = null;
 let previewSongId = null;
 let previewTimer = null;
 
+/* 常规模式判定区间（非课题模式） */
 const JUDGE = { PERFECT: 0.080, GOOD: 0.160, BAD: 0.180 };
-const FIXED_HIT_HALF_H = 2000;
+
 const DIFF_COLOR = { EZ:'#2ecc71', HD:'#3498db', IN:'#e74c3c', AT:'#808080', SP:'#f1c40f' };
 const DIFF_ORDER = ['EZ','HD','IN','AT','SP'];
 const DEFAULT_CONST = { EZ:6, HD:10, IN:16, AT:16, SP:16 };
@@ -958,7 +931,7 @@ function shouldUpdateRank(oldRank, newRank){
 }
 
 /* ============================================================
-   3. 选歌预览（无进度条 UI）
+   4. 选歌预览（无进度条 UI）
    ============================================================ */
 function stopPreview(){
   if(previewTimer){
@@ -994,9 +967,7 @@ function startPreview(song){
   const tryPlay = () => {
     if(!previewAudio) return;
     try{ previewAudio.currentTime = start; }catch(e){}
-    previewAudio.play().catch(()=>{
-      // iPad 自动播放被拦截，等用户下一次手势
-    });
+    previewAudio.play().catch(()=>{});
   };
 
   previewAudio.addEventListener('loadedmetadata', tryPlay);
@@ -1014,7 +985,7 @@ function startPreview(song){
 }
 
 /* ============================================================
-   4. 缓动与 RPE 解析
+   5. 缓动与 RPE 解析
    ============================================================ */
 function ease(type, p){
   p = Math.max(0, Math.min(1, p));
@@ -1092,37 +1063,45 @@ function beatToSec(beat, bpmSegs){
   return sec;
 }
 
+/* 事件求值：二分查找，事件已预计算 startSec/endSec */
 function evalTrack(events, timeSec, bpmSegs, defaultVal = 0, beforeFirst = 0){
   if(!events || !events.length) return defaultVal;
-  const firstSt = beatToSec(events[0].startTime, bpmSegs);
-  if(timeSec < firstSt) return beforeFirst;
 
-  let val = beforeFirst;
-  for(let i=0;i<events.length;i++){
-    const ev = events[i];
-    const st = beatToSec(ev.startTime, bpmSegs);
-    const et = beatToSec(ev.endTime, bpmSegs);
+  const st0 = events[0].startSec ?? beatToSec(events[0].startTime, bpmSegs);
+  if(timeSec < st0) return beforeFirst;
 
-    if(timeSec < st) break;
-    if(timeSec >= et){
-      val = ev.end;
-      continue;
+  let lo = 0, hi = events.length - 1, idx = -1;
+  while(lo <= hi){
+    const mid = (lo + hi) >> 1;
+    const ev = events[mid];
+    const st = ev.startSec ?? beatToSec(ev.startTime, bpmSegs);
+    if(st <= timeSec){
+      idx = mid;
+      lo = mid + 1;
+    }else{
+      hi = mid - 1;
     }
-
-    const span = et - st;
-    let p = span <= 0 ? 1 : (timeSec - st) / span;
-    const el = ev.easingLeft ?? 0;
-    const er = ev.easingRight ?? 1;
-    const ep = el + (er - el) * p;
-
-    if(ev.bezier === 1 && ev.bezierPoints && ev.bezierPoints.length >= 4){
-      let coords = ev.bezierPoints;
-      if(Array.isArray(coords[0])) coords = coords.map(pt => pt[1]);
-      return ev.start + (ev.end - ev.start) * bezierEase(coords, ep);
-    }
-    return ev.start + (ev.end - ev.start) * ease(ev.easingType ?? 1, ep);
   }
-  return val;
+  if(idx < 0) return beforeFirst;
+
+  const ev = events[idx];
+  const st = ev.startSec ?? beatToSec(ev.startTime, bpmSegs);
+  const et = ev.endSec ?? beatToSec(ev.endTime, bpmSegs);
+
+  if(timeSec >= et) return ev.end;
+
+  const span = et - st;
+  let p = span <= 0 ? 1 : (timeSec - st) / span;
+  const el = ev.easingLeft ?? 0;
+  const er = ev.easingRight ?? 1;
+  const ep = el + (er - el) * p;
+
+  if(ev.bezier === 1 && ev.bezierPoints && ev.bezierPoints.length >= 4){
+    let coords = ev.bezierPoints;
+    if(Array.isArray(coords[0])) coords = coords.map(pt => pt[1]);
+    return ev.start + (ev.end - ev.start) * bezierEase(coords, ep);
+  }
+  return ev.start + (ev.end - ev.start) * ease(ev.easingType ?? 1, ep);
 }
 
 function normalizeEvent(ev){
@@ -1158,7 +1137,12 @@ function parseRPE(json){
       const clean = (arr) => (arr || [])
         .map(normalizeEvent)
         .filter(ev => ev && !ev.isDisabled)
-        .sort((a,b)=>a.startTime-b.startTime);
+        .sort((a,b)=>a.startTime-b.startTime)
+        .map(ev => {
+          ev.startSec = beatToSec(ev.startTime, bpmList);
+          ev.endSec = beatToSec(ev.endTime, bpmList);
+          return ev;
+        });
       return {
         moveX:  clean(layer.moveXEvents),
         moveY:  clean(layer.moveYEvents),
@@ -1219,7 +1203,7 @@ function parseRPE(json){
 }
 
 /* ============================================================
-   5. 判定线速度与 Floor Position
+   6. 判定线速度、Floor Position 与判定区域
    ============================================================ */
 function canvasToLineLocal(px, py, st){
   const sx = CANVAS_W / 1350;
@@ -1245,6 +1229,7 @@ function getNotePxScale(sy, size){
   return getBaseNotePxScale(sy) * (size || 1) * S.noteScale;
 }
 
+/* 水平 100% 非双押宽度；垂直不限 */
 function pointInNoteJudgeArea(n, pointer, time){
   if(!pointer || !pointer.hasPos) return true;
 
@@ -1256,14 +1241,10 @@ function pointInNoteJudgeArea(n, pointer, time){
 
   const sy = CANVAS_H / 900;
   const baseScale = getBaseNotePxScale(sy);
-
-  // 水平：非双押音符宽度的 100%
   const nonMhWidth = 989 * baseScale;
   const halfW = nonMhWidth * 0.5;
 
   const dx = Math.abs(pt.localX - notePos.localX);
-
-  // 垂直方向不限制，整条垂直线都有效
   return dx <= halfW;
 }
 
@@ -1352,7 +1333,7 @@ function evaluateLines(chart, timeSec){
 }
 
 /* ============================================================
-   6. 选歌界面
+   7. 选歌界面
    ============================================================ */
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({
@@ -1469,22 +1450,26 @@ function refreshRowSelection(){
   let moved = false;
   let downIdx = -1;
 
-function selectByCenter(){
-  if(!S.songs.length) return;
-  const listRect = listEl.getBoundingClientRect();
-  const listCenter = (listRect.top + listRect.bottom) / 2;
-  const rows = listEl.querySelectorAll('.song-row');
-  let bestIdx = -1, bestDist = Infinity;
-  rows.forEach((row, idx) => {
-    const r = row.getBoundingClientRect();
-    const c = (r.top + r.bottom) / 2;
-    const d = Math.abs(c - listCenter);
-    if(d < bestDist){ bestDist = d; bestIdx = idx; }
-  });
-  if(bestIdx >= 0 && S.songs[bestIdx] && S.songs[bestIdx] !== S.current){
-    selectSong(S.songs[bestIdx], true);
+  function selectByCenter(){
+    if(!S.songs.length) return;
+    const listRect = listEl.getBoundingClientRect();
+    const listCenter = (listRect.top + listRect.bottom) / 2;
+    const rows = listEl.querySelectorAll('.song-row');
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    rows.forEach((row, idx) => {
+      const r = row.getBoundingClientRect();
+      const c = (r.top + r.bottom) / 2;
+      const d = Math.abs(c - listCenter);
+      if(d < bestDist){
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    if(bestIdx >= 0 && S.songs[bestIdx] && S.songs[bestIdx] !== S.current){
+      selectSong(S.songs[bestIdx], true);
+    }
   }
-}
 
   listEl.addEventListener('pointerdown', (e) => {
     if(e.button !== undefined && e.button !== 0) return;
@@ -1522,11 +1507,6 @@ function selectByCenter(){
         centerRowInList(song);
       }
     }else if(moved && S.current){
-      if(S._dragDiffChanged){
-        S._dragDiffChanged = false;
-        renderSongList();
-        centerRowInList(S.current);
-      }
       ensureAudioContext();
       startPreview(S.current);
     }
@@ -1594,16 +1574,6 @@ function updateStartBtn(){
   document.getElementById('start-btn').disabled = !ok;
 }
 
-function updateGameBg(){
-  const bgEl = document.getElementById('game-bg');
-  if(!bgEl) return;
-  if(S.bgCoverEnabled && S.current && S.current.coverUrl){
-    bgEl.style.backgroundImage = `url(${S.current.coverUrl})`;
-  }else{
-    bgEl.style.backgroundImage = 'none';
-  }
-}
-
 function selectSong(song, fromDrag){
   if(!song) return;
   const prevDiff = S.diff;
@@ -1620,13 +1590,14 @@ function selectSong(song, fromDrag){
   updateBestInfo();
   updateStartBtn();
 
-if(fromDrag){
-  refreshRowSelection();
-  if(diffChanged){
-    renderSongList();          // 立即按新难度重排序
-    centerRowInList(S.current); // 保持选中行居中
-  }
-}else{
+  if(fromDrag){
+    refreshRowSelection();
+    if(diffChanged){
+      // 拖动过程中切换难度也立即重新排序并保持当前选中
+      renderSongList();
+      centerRowInList(song);
+    }
+  }else{
     if(diffChanged){
       renderSongList();
       centerRowInList(song);
@@ -1650,9 +1621,19 @@ function changeDiff(diff){
 }
 
 /* ============================================================
-   7. 游玩流程与判定
+   8. 游玩流程与判定
    ============================================================ */
 let canvas, ctx;
+
+function updateGameBg(){
+  const bgEl = document.getElementById('game-bg');
+  if(!bgEl) return;
+  if(S.bgCoverEnabled && S.current && S.current.coverUrl){
+    bgEl.style.backgroundImage = `url(${S.current.coverUrl})`;
+  }else{
+    bgEl.style.backgroundImage = 'none';
+  }
+}
 
 function startGame(){
   if(!S.current){ toast('请先导入并选择曲目'); return; }
@@ -1665,12 +1646,13 @@ function startGame(){
   S.chart = diff.chart;
   S.totalNotes = S.chart.allNotes.filter(n => !n.isFake).length;
   S.songEnd = S.chart.allNotes.reduce((m,n)=>Math.max(m,n.endSec), 0);
-updateGameBg();
 
   document.getElementById('select-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'block';
   document.getElementById('pause-overlay').style.display = 'none';
   document.getElementById('result-modal').style.display = 'none';
+
+  updateGameBg();
 
   if(!canvas){
     canvas = document.getElementById('game-canvas');
@@ -1684,19 +1666,24 @@ updateGameBg();
   S.combo=0; S.maxCombo=0; S.scoreUnits=0;
   S.hitEffects = [];
   S.activePointers.clear();
-  S._dragDiffChanged = false;
+  S.missCursor = 0;
+  S.autoCursor = 0;
+  S.holdingNotes = [];
+  S._lastScoreText = '';
+  S._lastComboText = '';
+
   S.chart.allNotes.forEach(n => { n.graded=false; n.holding=false; n.holdSource=null; });
 
   if(S.audio){ S.audio.pause(); S.audio=null; }
-if(S.current.audioUrl){
-  S.audio = new Audio(S.current.audioUrl);
-  S.audio.playsInline = true;
-  S.audio.setAttribute('playsinline', '');
-  S.audio.setAttribute('webkit-playsinline', '');
-  S.audio.currentTime = 0;
-  S.audio.load();
-  S.audio.play().catch(()=>{});
-}
+  if(S.current.audioUrl){
+    S.audio = new Audio(S.current.audioUrl);
+    S.audio.playsInline = true;
+    S.audio.setAttribute('playsinline', '');
+    S.audio.setAttribute('webkit-playsinline', '');
+    S.audio.currentTime = 0;
+    S.audio.load();
+    S.audio.play().catch(()=>{});
+  }
   S.t0 = performance.now();
   S.playing = true; S.paused = false;
 
@@ -1730,17 +1717,17 @@ function bindGameInput(){
     if(!S.playing || S.paused) return;
     e.preventDefault();
     ensureAudioContext();
-if(S.audio && S.playing && !S.paused && S.audio.paused){
-  S.audio.play().catch(()=>{});
-}
+    if(S.audio && S.playing && !S.paused && S.audio.paused){
+      S.audio.play().catch(()=>{});
+    }
     const pid = 'p_' + e.pointerId;
     const cp = clientToCanvas(e.clientX, e.clientY);
     S.activePointers.set(pid, {
-    downTime: performance.now(),
-    downPos: { x: cp.x, y: cp.y },
-    x: cp.x,
-    y: cp.y,
-    hasPos: true
+      downTime: performance.now(),
+      downPos: { x: cp.x, y: cp.y },
+      x: cp.x,
+      y: cp.y,
+      hasPos: true
     });
     handlePress(pid);
   }, { passive: false });
@@ -1778,6 +1765,9 @@ if(S.audio && S.playing && !S.paused && S.audio.paused){
     if(['F5','F12'].includes(e.code)) return;
     e.preventDefault();
     ensureAudioContext();
+    if(S.audio && S.playing && !S.paused && S.audio.paused){
+      S.audio.play().catch(()=>{});
+    }
     const pid = 'k_' + e.code;
     if(!S.activePointers.has(pid)){
       S.activePointers.set(pid, { downTime: performance.now(), hasPos: false });
@@ -1792,6 +1782,28 @@ if(S.audio && S.playing && !S.paused && S.audio.paused){
       handleRelease(pid);
     }
   });
+}
+
+function lowerBoundNote(time){
+  const arr = S.chart.allNotes;
+  let lo = 0, hi = arr.length;
+  while(lo < hi){
+    const mid = (lo + hi) >> 1;
+    if(arr[mid].startSec < time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function upperBoundNote(time){
+  const arr = S.chart.allNotes;
+  let lo = 0, hi = arr.length;
+  while(lo < hi){
+    const mid = (lo + hi) >> 1;
+    if(arr[mid].startSec <= time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 function gradeNote(n, grade){
@@ -1826,22 +1838,23 @@ function handlePress(pid){
   const pointer = S.activePointers.get(pid);
   const time = getChartTime();
 
-  // 判定优先级：Hold > Flick > Tap > Drag
-  const PRIORITY = { 2: 4, 3: 3, 1: 2, 4: 1 };
+  const PRIORITY = { 2: 4, 3: 3, 1: 2, 4: 1 }; // Hold > Flick > Tap > Drag
 
   let best = null;
   let bestScore = -Infinity;
 
-  for(const n of S.chart.allNotes){
+  const lo = lowerBoundNote(time - JUDGE.BAD);
+  const hi = upperBoundNote(time + JUDGE.BAD);
+
+  for(let i = lo; i < hi; i++){
+    const n = S.chart.allNotes[i];
     if(n.graded || n.isFake) continue;
-    if(n.type === 3) continue; // Flick 不在按下时判，留到滑动时判
     if(!pointInNoteJudgeArea(n, pointer, time)) continue;
 
+    // Drag/Flick 不能提前判定
+    if((n.type === 3 || n.type === 4) && time < n.startSec) continue;
+
     const dt = time - n.startSec;
-
-    // 【关键修改】Drag 不能提前判定
-    if(n.type === 4 && time < n.startSec) continue;
-
     const abs = Math.abs(dt);
     if(abs > JUDGE.BAD) continue;
     if(n.type === 2 && n.holding) continue;
@@ -1862,10 +1875,15 @@ function handlePress(pid){
   if(best.type === 2){
     best.holding = true;
     best.holdSource = pid;
+    S.holdingNotes.push(best);
     playSfx('click');
     spawnHitFx(best, time, grade);
+  }else if(best.type === 3){
+    gradeNote(best, grade);
+    playSfx('flick');
+    spawnHitFx(best, time, grade);
   }else if(best.type === 4){
-    // Drag：不需要滑动，按下即判，但只能 time >= startSec
+    // Drag 不需要滑动即可判定，但不能提前
     gradeNote(best, 'Perfect');
     playSfx('drag');
     spawnHitFx(best, time, 'Perfect');
@@ -1882,14 +1900,17 @@ function handleDragSwipe(pid){
   if(!pointer || !pointer.hasPos) return;
   const time = getChartTime();
 
-  for(const n of S.chart.allNotes){
+  const lo = lowerBoundNote(time - JUDGE.GOOD);
+  const hi = upperBoundNote(time + JUDGE.GOOD);
+
+  for(let i = lo; i < hi; i++){
+    const n = S.chart.allNotes[i];
     if(n.graded || n.isFake) continue;
 
-    // Drag：滑动经过也可命中，但不能提前
     if(n.type === 4){
-      if(time < n.startSec) continue; // 【关键修改】Drag 不能提前判定
+      if(time < n.startSec) continue; // 不能提前
       if(!pointInNoteJudgeArea(n, pointer, time)) continue;
-      if(Math.abs(time - n.startSec) <= JUDGE.PERFECT){
+      if(Math.abs(time - n.startSec) <= JUDGE.GOOD){
         gradeNote(n, 'Perfect');
         playSfx('drag');
         spawnHitFx(n, time, 'Perfect');
@@ -1897,16 +1918,13 @@ function handleDragSwipe(pid){
       continue;
     }
 
-    // Flick：滑动判定，但不能提前
     if(n.type === 3){
-      if(time < n.startSec) continue; // 【关键修改】Flick 不能提前判定
+      if(time < n.startSec) continue; // 不能提前
       const dt = time - n.startSec;
       if(Math.abs(dt) > JUDGE.GOOD) continue;
 
       const downPos = pointer.downPos;
       let hit = false;
-
-      // 优先用起划点判断
       if(downPos){
         hit = pointInNoteJudgeArea(
           n,
@@ -1914,7 +1932,6 @@ function handleDragSwipe(pid){
           time
         );
       }
-      // 起划点未命中，再用当前位置判一次
       if(!hit){
         hit = pointInNoteJudgeArea(n, pointer, time);
       }
@@ -1925,7 +1942,6 @@ function handleDragSwipe(pid){
         playSfx('flick');
         spawnHitFx(n, time, grade);
       }
-      continue;
     }
   }
 }
@@ -1941,50 +1957,60 @@ function handleRelease(pid){
 }
 
 function spawnHitFx(n, time, grade){
+  const st = S.lineStates[n.lineIndex];
+  let px = null, py = null, rad = 0;
+  if(st){
+    const pos = getNoteScreenPos(n, st, time);
+    px = pos.px; py = pos.py; rad = pos.rad;
+  }
   S.hitEffects.push({
     note: n,
     born: time,
     dur: 0.42,
-    grade: grade || 'Perfect'
+    grade: grade || 'Perfect',
+    px, py, rad
   });
 }
 
 function updateJudgments(time){
-  for(const n of S.chart.allNotes){
+  const arr = S.chart.allNotes;
+
+  if(S.autoPlay){
+    while(S.autoCursor < arr.length && arr[S.autoCursor].startSec <= time){
+      const n = arr[S.autoCursor++];
+      if(n.graded || n.isFake) continue;
+      gradeNote(n, 'Perfect');
+      if(n.type === 2) playSfx('click');
+      else if(n.type === 3) playSfx('flick');
+      else if(n.type === 4) playSfx('drag');
+      else playSfx('click');
+      spawnHitFx(n, time, 'Perfect');
+    }
+    S.hitEffects = S.hitEffects.filter(fx => time - fx.born <= fx.dur);
+    return;
+  }
+
+  while(S.missCursor < arr.length){
+    const n = arr[S.missCursor];
+    if(n.startSec + JUDGE.BAD >= time) break;
+    S.missCursor++;
     if(n.graded || n.isFake) continue;
+    if(n.holding) continue;
+    gradeNote(n, 'Miss');
+  }
 
-    if(S.autoPlay){
-      if(time >= n.startSec){
-        gradeNote(n, 'Perfect');
-        if(n.type === 2) playSfx('click');
-        else if(n.type === 3) playSfx('flick');
-        else if(n.type === 4) playSfx('drag');
-        else playSfx('click');
-        spawnHitFx(n, time, 'Perfect');
-      }
+  for(let i = S.holdingNotes.length - 1; i >= 0; i--){
+    const n = S.holdingNotes[i];
+    if(n.graded || !n.holding){
+      S.holdingNotes.splice(i, 1);
       continue;
     }
-
-    if(n.type === 4){
-      if(time > n.startSec + JUDGE.GOOD){
-        gradeNote(n, 'Miss');
-      }
-      continue;
-    }
-
-    if(n.type === 2 && n.holding){
-      if(time >= n.endSec - 0.02){
-        n.holding = false;
-        n.holdSource = null;
-        gradeNote(n, 'Perfect');
-        spawnHitFx(n, time, 'Perfect');
-      }
-      continue;
-    }
-
-    if(time > n.startSec + JUDGE.BAD){
-      if(n.holding){ n.holding = false; n.holdSource = null; }
-      gradeNote(n, 'Miss');
+    if(time >= n.endSec - 0.02){
+      n.holding = false;
+      n.holdSource = null;
+      S.holdingNotes.splice(i, 1);
+      gradeNote(n, 'Perfect');
+      spawnHitFx(n, time, 'Perfect');
     }
   }
 
@@ -2109,14 +2135,14 @@ function drawHold(img, key, n, sy, headDist, tailDist, aboveSign){
 }
 
 function renderGame(time, states){
-ctx.clearRect(0,0,CANVAS_W,CANVAS_H);
-ctx.fillStyle = S.bgCoverEnabled ? 'rgba(0,0,0,0.32)' : '#0a0a0c';
-ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+  ctx.clearRect(0,0,CANVAS_W,CANVAS_H);
+  ctx.fillStyle = S.bgCoverEnabled ? 'rgba(0,0,0,0.32)' : '#0a0a0c';
+  ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
 
   const cx = CANVAS_W/2, cy = CANVAS_H/2;
   const sx = CANVAS_W / 1350, sy = CANVAS_H / 900;
-  const basePps = BASE_PPS;
 
+  // 判定线
   for(let i=0;i<states.length;i++){
     const st = states[i];
     if(!st || st.alpha <= 0.01) continue;
@@ -2134,20 +2160,32 @@ ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
     ctx.restore();
   }
 
+  // 音符窗口
   const drawNotes = [];
-  for(const n of S.chart.allNotes){
+  const added = new Set();
+  const winLo = lowerBoundNote(time - 4);
+  const winHi = upperBoundNote(time + 4);
+
+  for(let i = winLo; i < winHi; i++){
+    const n = S.chart.allNotes[i];
     if(n.graded || n.isFake) continue;
     const st = states[n.lineIndex];
     if(!st) continue;
 
     const noteFloor = getFloorPos(S.chart, n.lineIndex, n.startSec);
     const curFloor = getFloorPos(S.chart, n.lineIndex, time);
-    const dist = (noteFloor - curFloor) * basePps * (n.speed || 1);
-
+    const dist = (noteFloor - curFloor) * BASE_PPS * (n.speed || 1);
     if(dist < -1200 || dist > 1800) continue;
-    drawNotes.push({ n, st, dist });
+
+    drawNotes.push({ n, st });
+    added.add(n);
   }
-  drawNotes.sort((a,b) => a.st.alpha - b.st.alpha);
+
+  for(const n of S.holdingNotes){
+    if(n.graded || n.isFake || added.has(n)) continue;
+    const st = states[n.lineIndex];
+    if(st) drawNotes.push({ n, st });
+  }
 
   for(const {n, st} of drawNotes){
     const pos = getNoteScreenPos(n, st, time);
@@ -2200,11 +2238,10 @@ ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
     ctx.restore();
   }
 
+  // hit_fx：不跟随判定线移动，使用出生时坐标
   for(const fx of S.hitEffects){
-    const n = fx.note;
-    const st = states[n.lineIndex];
-    if(!st) continue;
-    const pos = getNoteScreenPos(n, st, fx.born);
+    if(fx.px == null || fx.py == null) continue;
+
     const p = Math.max(0, Math.min(1, (time - fx.born) / fx.dur));
     const frameIdx = Math.min(HIT_FX_COLS * HIT_FX_ROWS - 1, Math.floor(p * HIT_FX_COLS * HIT_FX_ROWS));
     const col = frameIdx % HIT_FX_COLS;
@@ -2212,8 +2249,8 @@ ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
 
     const sheet = (fx.grade === 'Good' ? HIT_FX_TINTED_GOOD : HIT_FX_TINTED) || ASSETS.hit_fx;
     ctx.save();
-    ctx.translate(pos.px, pos.py);
-    ctx.rotate(pos.rad);
+    ctx.translate(fx.px, fx.py);
+    ctx.rotate(fx.rad || 0);
     ctx.globalAlpha = 1 - p * 0.75;
     ctx.globalCompositeOperation = 'lighter';
 
@@ -2252,15 +2289,21 @@ function computeScoreInfo(){
 
 function updateHUD(){
   const { score } = computeScoreInfo();
-  document.getElementById('hud-score').textContent = String(score).padStart(7,'0');
+
+  const scoreText = String(score).padStart(7,'0');
+  if(S._lastScoreText !== scoreText){
+    S._lastScoreText = scoreText;
+    document.getElementById('hud-score').textContent = scoreText;
+  }
+
   const comboEl = document.getElementById('hud-combo');
   const comboLabelEl = document.querySelector('.hud-combo-label');
-  if(S.combo >= 3){
-    comboEl.textContent = String(S.combo);
-    comboLabelEl.style.opacity = '1';
-  }else{
-    comboEl.textContent = '';
-    comboLabelEl.style.opacity = '0';
+  const showCombo = S.combo >= 3;
+  const comboText = showCombo ? String(S.combo) : '';
+  if(S._lastComboText !== comboText + (showCombo ? '1' : '0')){
+    S._lastComboText = comboText + (showCombo ? '1' : '0');
+    comboEl.textContent = comboText;
+    comboLabelEl.style.opacity = showCombo ? '1' : '0';
   }
 }
 
@@ -2306,14 +2349,17 @@ function endGame(){
       rec.rank = calcRankKey(rec.score, false);
     }
 
+    // 分开更新：分数取最大
     if(score > (rec.score || 0)){
       rec.score = score;
     }
 
+    // 分开更新：ACC 取最大
     if(acc > (rec.acc || 0)){
       rec.acc = acc;
     }
 
+    // 分开更新：评级
     if(shouldUpdateRank(rec.rank || 'F', rankKey)){
       rec.rank = rankKey;
     }
@@ -2379,7 +2425,7 @@ function togglePause(force){
 }
 
 /* ============================================================
-   8. RKS
+   9. RKS
    ============================================================ */
 function calcSongRks(acc, constant){
   if(acc < 70) return 0;
@@ -2400,7 +2446,7 @@ function updateRKSDisplay(){
 }
 
 /* ============================================================
-   9. PEZ 导入
+   10. PEZ 导入与缓存
    ============================================================ */
 document.getElementById('btn-import').onclick = () => {
   const inp = document.createElement('input');
@@ -2518,7 +2564,7 @@ function mergeSong(song){
   return song;
 }
 
-async function importPez(file, silentSelect){
+async function importPez(file, silentSelect, skipCache){
   if(!window.JSZip){ toast('JSZip 未加载'); return false; }
   try{
     const zip = await JSZip.loadAsync(file);
@@ -2582,32 +2628,33 @@ async function importPez(file, silentSelect){
       return false;
     }
 
-const audioName = findZipFile(names, meta.song)
-  || names.find(n => /\.(mp3|ogg|wav)$/i.test(n));
-const coverName = findZipFile(names, meta.picture)
-  || names.find(n => /\.(png|jpg|jpeg|webp)$/i.test(n));
+    const audioName = findZipFile(names, meta.song)
+      || names.find(n => /\.(mp3|ogg|wav)$/i.test(n));
+    const coverName = findZipFile(names, meta.picture)
+      || names.find(n => /\.(png|jpg|jpeg|webp)$/i.test(n));
 
-let audioBlob = null;
-if(audioName){
-  const lower = audioName.toLowerCase();
-  const bytes = await zip.files[audioName].async('uint8array');
-  const mime = lower.endsWith('.mp3')
-    ? 'audio/mpeg'
-    : lower.endsWith('.ogg')
-      ? 'audio/ogg'
-      : 'audio/wav';
-  audioBlob = new Blob([bytes], { type: mime });
-}
+    let audioBlob = null;
+    if(audioName){
+      const lower = audioName.toLowerCase();
+      const bytes = await zip.files[audioName].async('uint8array');
+      const mime = lower.endsWith('.mp3')
+        ? 'audio/mpeg'
+        : lower.endsWith('.ogg')
+          ? 'audio/ogg'
+          : 'audio/wav';
+      audioBlob = new Blob([bytes], { type: mime });
+    }
 
-let coverBlob = null;
-if(coverName){
-  const lower = coverName.toLowerCase();
-  const bytes = await zip.files[coverName].async('uint8array');
-  const mime = lower.endsWith('.png') ? 'image/png'
-    : lower.endsWith('.webp') ? 'image/webp'
-    : 'image/jpeg';
-  coverBlob = new Blob([bytes], { type: mime });
-}
+    let coverBlob = null;
+    if(coverName){
+      const lower = coverName.toLowerCase();
+      const bytes = await zip.files[coverName].async('uint8array');
+      const mime = lower.endsWith('.png') ? 'image/png'
+        : lower.endsWith('.webp') ? 'image/webp'
+        : 'image/jpeg';
+      coverBlob = new Blob([bytes], { type: mime });
+    }
+
     const preview = parsePreviewInfo(meta, firstRpeMeta);
 
     const song = {
@@ -2621,7 +2668,12 @@ if(coverName){
       coverUrl: coverBlob ? URL.createObjectURL(coverBlob) : null,
       diffs
     };
-    await cachePut('pez_' + file.name, file);
+
+    // 缓存谱面本身（避免 restore 时重复写）
+    if(!skipCache && file && file.name){
+      await cachePut('pez_' + file.name, file);
+    }
+
     const merged = mergeSong(song);
 
     if(!silentSelect){
@@ -2712,14 +2764,68 @@ async function loadAllCharts(){
   }
 }
 
+async function restoreCache(){
+  const keys = await cacheKeys();
+  if(!keys.length) return;
+
+  // 先恢复资源包，再恢复谱面
+  keys.sort((a, b) => {
+    const ra = a.startsWith('res_zip_') ? 0 : 1;
+    const rb = b.startsWith('res_zip_') ? 0 : 1;
+    return ra - rb;
+  });
+
+  let restoredCharts = 0;
+  let restoredRes = false;
+
+  for(const key of keys){
+    const blob = await cacheGetBlob(key);
+    if(!blob) continue;
+
+    if(key.startsWith('res_zip_')){
+      try{
+        const zip = await JSZip.loadAsync(blob);
+        const ok = await loadResourcesFromZip(zip);
+        if(ok) restoredRes = true;
+      }catch(e){
+        console.warn('restore res zip failed:', key, e);
+      }
+    }else if(key.startsWith('pez_')){
+      const fname = key.slice(4);
+      try{
+        const file = new File([blob], fname, { type: 'application/zip' });
+        const ok = await importPez(file, true, true);
+        if(ok) restoredCharts++;
+      }catch(e){
+        console.warn('restore pez failed:', key, e);
+      }
+    }
+  }
+
+  if(restoredRes){
+    updateResStatus('缓存资源包已恢复');
+  }
+  if(restoredCharts > 0){
+    renderSongList();
+    if(S.songs.length && !S.current){
+      const first = S.songs[0];
+      const avail = DIFF_ORDER.filter(d => first.diffs[d]);
+      S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
+      selectSong(first, false);
+    }
+    toast(`已恢复 ${restoredCharts} 个缓存谱面`);
+  }
+}
+
 /* ============================================================
-   10. 事件绑定与初始化
+   11. 事件绑定与初始化
    ============================================================ */
 const settingsModal = document.getElementById('settings-modal');
 const noteScaleRange = document.getElementById('note-scale-range');
 const noteScaleLabel = document.getElementById('note-scale-label');
 const offsetRange = document.getElementById('offset-range');
 const offsetLabel = document.getElementById('offset-label');
+const bgCoverToggle = document.getElementById('bg-cover-toggle');
 
 function refreshSettingsUI(){
   noteScaleRange.value = String(S.noteScale);
@@ -2729,8 +2835,7 @@ function refreshSettingsUI(){
   const sign = S.userOffsetMs > 0 ? '+' : '';
   offsetLabel.textContent = sign + S.userOffsetMs + ' ms';
 
-  const bgCoverToggle = document.getElementById('bg-cover-toggle');
-if(bgCoverToggle) bgCoverToggle.checked = S.bgCoverEnabled;
+  if(bgCoverToggle) bgCoverToggle.checked = S.bgCoverEnabled;
 }
 
 document.getElementById('btn-settings').onclick = () => {
@@ -2754,11 +2859,13 @@ offsetRange.oninput = () => {
   refreshSettingsUI();
 };
 
-document.getElementById('bg-cover-toggle').onchange = (e) => {
-  S.bgCoverEnabled = !!e.target.checked;
-  localStorage.setItem('pgr_bg_cover', S.bgCoverEnabled ? '1' : '0');
-  updateGameBg();
-};
+if(bgCoverToggle){
+  bgCoverToggle.onchange = (e) => {
+    S.bgCoverEnabled = !!e.target.checked;
+    localStorage.setItem('pgr_bg_cover', S.bgCoverEnabled ? '1' : '0');
+    updateGameBg();
+  };
+}
 
 document.getElementById('diff-strip').onclick = e => {
   const cell = e.target.closest('.cell');
@@ -2830,48 +2937,6 @@ window.addEventListener('resize', () => {
   if(S.current) centerRowInList(S.current);
 });
 
-async function restoreCache(){
-  const keys = await cacheKeys();
-  if(!keys.length) return;
-
-  let restoredCharts = 0;
-  let restoredRes = false;
-
-  for(const key of keys){
-    const blob = await cacheGet(key);
-    if(!blob) continue;
-
-    if(key.startsWith('pez_')){
-      const fname = key.slice(4);
-      try{
-        const file = new File([blob], fname, { type: 'application/zip' });
-        const ok = await importPez(file, true);
-        if(ok) restoredCharts++;
-      }catch(e){}
-    }else if(key.startsWith('res_zip_')){
-      try{
-        const zip = await JSZip.loadAsync(blob);
-        const ok = await loadResourcesFromZip(zip);
-        if(ok) restoredRes = true;
-      }catch(e){}
-    }
-  }
-
-  if(restoredCharts > 0){
-    renderSongList();
-    if(S.songs.length && !S.current){
-      const first = S.songs[0];
-      const avail = DIFF_ORDER.filter(d => first.diffs[d]);
-      S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
-      selectSong(first, false);
-    }
-    toast(`已恢复 ${restoredCharts} 个缓存谱面`);
-  }
-  if(restoredRes){
-    updateResStatus('缓存资源包已恢复');
-  }
-}
-
 async function init(){
   renderSongList();
   updateListPadding();
@@ -2882,10 +2947,17 @@ async function init(){
   updateBestInfo();
   refreshSettingsUI();
 
+  await restoreCache();
   await loadDefaultResources();
   await loadAllCharts();
-  await restoreCache();
-  renderSongList()
+
+  renderSongList();
+  if(S.songs.length && !S.current){
+    const first = S.songs[0];
+    const avail = DIFF_ORDER.filter(d => first.diffs[d]);
+    S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
+    selectSong(first, false);
+  }
 }
 
 window.addEventListener('DOMContentLoaded', init);
