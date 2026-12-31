@@ -144,9 +144,27 @@
     border-left:18px solid #111;margin-left:6px}
 
   /* ========== 游玩界面 ========== */
-  #game-screen{position:fixed;inset:0;display:none;background:#000;z-index:60;touch-action:none}
-  #game-canvas{width:100%;height:100%;display:block}
-  #hud{position:absolute;inset:0;pointer-events:none;
+#game-screen{position:fixed;inset:0;display:none;background:#000;z-index:60;touch-action:none}
+
+#game-bg{
+  position:absolute;
+  inset:-40px;
+  z-index:0;
+  background:#000 center/cover no-repeat;
+  filter:blur(28px);
+  transform:scale(1.12);
+  opacity:.6;
+  pointer-events:none;
+}
+
+#game-canvas{
+  position:relative;
+  z-index:1;
+  width:100%;
+  height:100%;
+  display:block;
+  background:transparent;
+}#hud{position:absolute;inset:0;pointer-events:none;
     display:flex;flex-direction:column;justify-content:space-between;
     padding:14px 18px}
   .hud-top{position:relative;display:flex;align-items:flex-start;justify-content:space-between}
@@ -262,6 +280,7 @@
 
 <!-- ========== 游玩界面 ========== -->
 <div id="game-screen">
+  <div id="game-bg"></div>
   <canvas id="game-canvas"></canvas>
   <div id="hud">
     <div class="hud-top">
@@ -298,6 +317,7 @@
       分数 <b id="result-score">1000000</b><br>
       准确率 <b id="result-acc">100.00%</b><br>
       最大连击 <b id="result-combo">0</b><br>
+      <div id="result-newbest" style="min-height:18px;color:#ffd166;font-size:12px;font-weight:700;"></div>
       <span style="color:#888">Perfect <b id="r-perfect">0</b> · Good <b id="r-good">0</b> · Bad <b id="r-bad">0</b> · Miss <b id="r-miss">0</b></span>
     </div>
     <button class="btn btn-primary" id="result-back">返回选歌</button>
@@ -331,9 +351,9 @@ const FALLBACK_ASSET_URLS = {
 };
 
 const FALLBACK_AUDIO_URLS = {
-  click: ['./assets/click.ogg'],
-  drag:  ['./assets/drag.ogg'],
-  flick: ['./assets/flick.ogg']
+  click: ['./assets/click.mp3', './assets/click.ogg'],
+  drag:  ['./assets/drag.mp3',  './assets/drag.ogg'],
+  flick: ['./assets/flick.mp3', './assets/flick.ogg']
 };
 
 /* 判定线下落视觉速度：
@@ -439,6 +459,64 @@ function ensureAudioContext(){
     audioCtx.resume().catch(()=>{});
   }
   return audioCtx;
+}
+
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if(!db.objectStoreNames.contains('files')){
+        db.createObjectStore('files');
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+async function cachePut(key, blob){
+  try{
+    const db = await openDB();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put(blob, key);
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+  }catch(e){
+    console.warn('cachePut failed:', key, e);
+  }
+}
+
+async function cacheGet(key){
+  try{
+    const db = await openDB();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readonly');
+      const req = tx.objectStore('files').get(key);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => rej(req.error);
+    });
+  }catch(e){
+    return null;
+  }
+}
+
+async function cacheKeys(){
+  try{
+    const db = await openDB();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction('files', 'readonly');
+      const req = tx.objectStore('files').getAllKeys();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => rej(req.error);
+    });
+  }catch(e){
+    return [];
+  }
 }
 
 function updateResStatus(text){
@@ -578,12 +656,15 @@ async function loadResourcesFromZip(zip){
     if(ok) loadedCount++;
   }
 
-  for(const key of ['click','drag','flick']){
-    const hit = names.find(n => normalizeZipName(n) === `${key}.ogg`);
-    if(!hit) continue;
-    const blob = await zip.files[hit].async('blob');
-    await loadAudioBufferFromBlob(key, blob);
-  }
+for(const key of ['click','drag','flick']){
+  const hit = names.find(n => {
+    const bn = normalizeZipName(n);
+    return bn === `${key}.ogg` || bn === `${key}.mp3`;
+  });
+  if(!hit) continue;
+  const blob = await zip.files[hit].async('blob');
+  await loadAudioBufferFromBlob(key, blob);
+}
 
   if(loadedCount > 0){
     updateResStatus('资源包已加载');
@@ -653,7 +734,7 @@ async function loadDefaultResources(){
 document.getElementById('btn-res').onclick = () => {
   const inp = document.createElement('input');
   inp.type = 'file';
-  inp.accept = '.zip,.png,.ogg';
+  inp.accept = '.zip,.png,.ogg,.mp3';
   inp.multiple = true;
   inp.onchange = async () => {
     const files = Array.from(inp.files);
@@ -677,10 +758,10 @@ document.getElementById('btn-res').onclick = () => {
       if(bn.endsWith('.png') && key in ASSETS){
         const url = URL.createObjectURL(f);
         if(await loadImageUrl(key, url)) loaded++;
-      }else if(bn.endsWith('.ogg') &&
-               (key === 'click' || key === 'drag' || key === 'flick')){
-        await loadAudioBufferFromBlob(key, f);
-      }
+}else if((bn.endsWith('.ogg') || bn.endsWith('.mp3')) &&
+         (key === 'click' || key === 'drag' || key === 'flick')){
+  await loadAudioBufferFromBlob(key, f);
+}
     }
     if(loaded > 0){
       updateResStatus('散装资源已手动导入');
@@ -755,7 +836,7 @@ let previewSongId = null;
 let previewTimer = null;
 
 const JUDGE = { PERFECT: 0.080, GOOD: 0.160, BAD: 0.180 };
-const FIXED_HIT_HALF_H = 160;
+const FIXED_HIT_HALF_H = 2000;
 const DIFF_COLOR = { EZ:'#2ecc71', HD:'#3498db', IN:'#e74c3c', AT:'#808080', SP:'#f1c40f' };
 const DIFF_ORDER = ['EZ','HD','IN','AT','SP'];
 const DEFAULT_CONST = { EZ:6, HD:10, IN:16, AT:16, SP:16 };
@@ -836,14 +917,20 @@ function startPreview(song){
   previewAudio = new Audio(song.audioUrl);
   previewAudio.preload = 'auto';
   previewAudio.volume = 0.65;
+  previewAudio.playsInline = true;
+  previewAudio.setAttribute('playsinline', '');
+  previewAudio.setAttribute('webkit-playsinline', '');
 
   const tryPlay = () => {
     if(!previewAudio) return;
     try{ previewAudio.currentTime = start; }catch(e){}
-    previewAudio.play().catch(()=>{});
+    previewAudio.play().catch(()=>{
+      // iPad 自动播放被拦截，等用户下一次手势
+    });
   };
 
   previewAudio.addEventListener('loadedmetadata', tryPlay);
+  previewAudio.load();
   tryPlay();
 
   previewTimer = setInterval(() => {
@@ -1090,6 +1177,7 @@ function getNotePxScale(sy, size){
 
 function pointInNoteJudgeArea(n, pointer, time){
   if(!pointer || !pointer.hasPos) return true;
+
   const st = S.lineStates[n.lineIndex];
   if(!st) return false;
 
@@ -1098,12 +1186,14 @@ function pointInNoteJudgeArea(n, pointer, time){
 
   const sy = CANVAS_H / 900;
   const baseScale = getBaseNotePxScale(sy);
+
+  // 水平：非双押音符宽度的 100%，不乘 S.noteScale
   const nonMhWidth = 989 * baseScale;
-  // 水平判定范围：100% 宽度
   const halfW = nonMhWidth * 0.5;
 
   const dx = Math.abs(pt.localX - notePos.localX);
   const dy = Math.abs(pt.localYMathUp - notePos.localYMathUp);
+
   return dx <= halfW && dy <= FIXED_HIT_HALF_H;
 }
 
@@ -1495,6 +1585,10 @@ function startGame(){
   S.chart = diff.chart;
   S.totalNotes = S.chart.allNotes.filter(n => !n.isFake).length;
   S.songEnd = S.chart.allNotes.reduce((m,n)=>Math.max(m,n.endSec), 0);
+const bgEl = document.getElementById('game-bg');
+bgEl.style.backgroundImage = S.current.coverUrl
+  ? `url(${S.current.coverUrl})`
+  : 'none';
 
   document.getElementById('select-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'block';
@@ -1517,11 +1611,15 @@ function startGame(){
   S.chart.allNotes.forEach(n => { n.graded=false; n.holding=false; n.holdSource=null; });
 
   if(S.audio){ S.audio.pause(); S.audio=null; }
-  if(S.current.audioUrl){
-    S.audio = new Audio(S.current.audioUrl);
-    S.audio.currentTime = 0;
-    S.audio.play().catch(()=>{});
-  }
+if(S.current.audioUrl){
+  S.audio = new Audio(S.current.audioUrl);
+  S.audio.playsInline = true;
+  S.audio.setAttribute('playsinline', '');
+  S.audio.setAttribute('webkit-playsinline', '');
+  S.audio.currentTime = 0;
+  S.audio.load();
+  S.audio.play().catch(()=>{});
+}
   S.t0 = performance.now();
   S.playing = true; S.paused = false;
 
@@ -1555,6 +1653,9 @@ function bindGameInput(){
     if(!S.playing || S.paused) return;
     e.preventDefault();
     ensureAudioContext();
+if(S.audio && S.playing && !S.paused && S.audio.paused){
+  S.audio.play().catch(()=>{});
+}
     const pid = 'p_' + e.pointerId;
     const cp = clientToCanvas(e.clientX, e.clientY);
     S.activePointers.set(pid, {
@@ -1931,9 +2032,9 @@ function drawHold(img, key, n, sy, headDist, tailDist, aboveSign){
 }
 
 function renderGame(time, states){
-  ctx.clearRect(0,0,CANVAS_W,CANVAS_H);
-  ctx.fillStyle = '#0a0a0c';
-  ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+ctx.clearRect(0,0,CANVAS_W,CANVAS_H);
+ctx.fillStyle = 'rgba(0,0,0,0.32)';
+ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
 
   const cx = CANVAS_W/2, cy = CANVAS_H/2;
   const sx = CANVAS_W / 1350, sy = CANVAS_H / 900;
@@ -2064,9 +2165,8 @@ function computeScoreInfo(){
   const total = S.totalNotes || 1;
   const acc = Math.min(100, (S.scoreUnits / (total * 100)) * 100);
 
-  // 准确率分（90 万）
+  // Phigros 风格：准确率分 90 万 + 连击分 10 万
   const accScore = acc / 100 * 900000;
-  // 连击分（10 万）
   const comboScore = (S.maxCombo / total) * 100000;
 
   const score = Math.min(1000000, Math.round(accScore + comboScore));
@@ -2097,9 +2197,19 @@ function endGame(){
   const noBadMiss = (S.bad === 0 && S.miss === 0);
   const rankKey = calcRankKey(score, noBadMiss);
 
+  const key = `${S.current.id}_${S.diff}`;
+  const prevRec = S.records[key];
+  let prevScore = 0;
+  if(prevRec){
+    prevScore = (prevRec.score != null)
+      ? prevRec.score
+      : Math.round((prevRec.acc || 0) * 10000);
+  }
+
+  let newBestText = '';
+
   if(!S.autoPlay){
-    const key = `${S.current.id}_${S.diff}`;
-    let rec = S.records[key];
+    let rec = prevRec;
     if(!rec){
       rec = {
         acc: 0,
@@ -2119,17 +2229,14 @@ function endGame(){
       rec.rank = calcRankKey(rec.score, false);
     }
 
-    // 分开更新：分数取最大
     if(score > (rec.score || 0)){
       rec.score = score;
     }
 
-    // 分开更新：ACC 取最大
     if(acc > (rec.acc || 0)){
       rec.acc = acc;
     }
 
-    // 分开更新：评级
     if(shouldUpdateRank(rec.rank || 'F', rankKey)){
       rec.rank = rankKey;
     }
@@ -2144,8 +2251,18 @@ function endGame(){
 
     updateRKSDisplay();
     updateBestInfo();
+
+    if(score > prevScore){
+      if(prevRec){
+        const delta = score - prevScore;
+        newBestText = `NEW BEST  +${delta}  (上次 ${String(prevScore).padStart(7,'0')})`;
+      }else{
+        newBestText = 'NEW BEST';
+      }
+    }
   }
 
+  document.getElementById('result-newbest').textContent = newBestText;
   document.getElementById('result-rank').textContent = rankDisplay(rankKey);
   document.getElementById('result-rank').style.color = rankColor(rankKey);
   document.getElementById('result-rank').style.opacity = (rankKey === 'F') ? '0.65' : '1';
@@ -2388,14 +2505,32 @@ async function importPez(file, silentSelect){
       return false;
     }
 
-    const audioName = findZipFile(names, meta.song)
-      || names.find(n => /\.(mp3|ogg|wav)$/i.test(n));
-    const coverName = findZipFile(names, meta.picture)
-      || names.find(n => /\.(png|jpg|jpeg|webp)$/i.test(n));
+const audioName = findZipFile(names, meta.song)
+  || names.find(n => /\.(mp3|ogg|wav)$/i.test(n));
+const coverName = findZipFile(names, meta.picture)
+  || names.find(n => /\.(png|jpg|jpeg|webp)$/i.test(n));
 
-    const audioBlob = audioName ? await zip.files[audioName].async('blob') : null;
-    const coverBlob = coverName ? await zip.files[coverName].async('blob') : null;
+let audioBlob = null;
+if(audioName){
+  const lower = audioName.toLowerCase();
+  const bytes = await zip.files[audioName].async('uint8array');
+  const mime = lower.endsWith('.mp3')
+    ? 'audio/mpeg'
+    : lower.endsWith('.ogg')
+      ? 'audio/ogg'
+      : 'audio/wav';
+  audioBlob = new Blob([bytes], { type: mime });
+}
 
+let coverBlob = null;
+if(coverName){
+  const lower = coverName.toLowerCase();
+  const bytes = await zip.files[coverName].async('uint8array');
+  const mime = lower.endsWith('.png') ? 'image/png'
+    : lower.endsWith('.webp') ? 'image/webp'
+    : 'image/jpeg';
+  coverBlob = new Blob([bytes], { type: mime });
+}
     const preview = parsePreviewInfo(meta, firstRpeMeta);
 
     const song = {
@@ -2610,27 +2745,45 @@ window.addEventListener('resize', () => {
 });
 
 async function restoreCache(){
-  try{
-    const db = await openDB();
-    const keys = await new Promise((res, rej) => {
-      const tx = db.transaction('files', 'readonly');
-      const req = tx.objectStore('files').getAllKeys();
-      req.onsuccess = () => res(req.result || []);
-      req.onerror = () => rej(req.error);
-    });
-    for(const key of keys){
-      const blob = await cacheGet(key);
-      if(!blob) continue;
-      if(key.startsWith('pez_')){
-        const fname = key.slice(4);
+  const keys = await cacheKeys();
+  if(!keys.length) return;
+
+  let restoredCharts = 0;
+  let restoredRes = false;
+
+  for(const key of keys){
+    const blob = await cacheGet(key);
+    if(!blob) continue;
+
+    if(key.startsWith('pez_')){
+      const fname = key.slice(4);
+      try{
         const file = new File([blob], fname, { type: 'application/zip' });
-        await importPez(file, true);
-      }else if(key.startsWith('res_zip_')){
+        const ok = await importPez(file, true);
+        if(ok) restoredCharts++;
+      }catch(e){}
+    }else if(key.startsWith('res_zip_')){
+      try{
         const zip = await JSZip.loadAsync(blob);
-        await loadResourcesFromZip(zip);
-      }
+        const ok = await loadResourcesFromZip(zip);
+        if(ok) restoredRes = true;
+      }catch(e){}
     }
-  }catch(e){ console.warn('restoreCache failed', e); }
+  }
+
+  if(restoredCharts > 0){
+    renderSongList();
+    if(S.songs.length && !S.current){
+      const first = S.songs[0];
+      const avail = DIFF_ORDER.filter(d => first.diffs[d]);
+      S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
+      selectSong(first, false);
+    }
+    toast(`已恢复 ${restoredCharts} 个缓存谱面`);
+  }
+  if(restoredRes){
+    updateResStatus('缓存资源包已恢复');
+  }
 }
 
 async function init(){
