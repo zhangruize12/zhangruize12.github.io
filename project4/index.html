@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Phigros Simulator</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#0b0b0e; --panel:#141418; --line:#2a2a30;
+    --txt:#e8e8ec; --dim:#7a7a86; --accent:#ffd166;
+    --ez:#2ecc71; --hd:#3498db; --in:#e74c3c; --at:#808080; --sp:#f1c40f;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+
+  /* ========== 选歌界面 ========== */
+  #select-screen{position:fixed;inset:0;display:flex;flex-direction:column;
+    background:radial-gradient(ellipse at 70% 40%,#1a1a22 0%,#0b0b0e 70%)}
+
+  .topbar{position:relative;z-index:20;display:flex;align-items:center;
+    height:52px;padding:0 160px 0 18px;background:#111;
+    clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);
+    border-bottom:1px solid #222}
+  .topbar .back{font-size:22px;margin-right:14px;cursor:pointer;color:#fff}
+  .topbar .sort-info{font-size:12px;line-height:1.25;color:#ccc}
+  .topbar .sort-info b{color:#fff;font-size:13px}
+  .topbar .spacer{flex:1}
+  .topbar .tool{font-size:12px;color:#aaa;margin-left:10px;cursor:pointer;
+    padding:4px 8px;border:1px solid #2a2a30;border-radius:3px;white-space:nowrap}
+  .topbar .tool:hover{color:#fff;border-color:#555}
+  .res-status{font-size:11px;color:#777;margin-right:8px;white-space:nowrap}
+
+  .rks-badge{position:fixed;top:8px;right:14px;z-index:30;display:flex;
+    align-items:stretch;height:42px;border-radius:3px;overflow:hidden;
+    box-shadow:0 2px 10px rgba(0,0,0,.5)}
+  .rks-badge .avatar{width:42px;background:#1e6ed6;display:flex;
+    align-items:center;justify-content:center;font-size:18px;font-weight:700;
+    background-size:cover;background-position:center}
+  .rks-badge .num{display:flex;flex-direction:column;justify-content:center;
+    padding:0 10px;background:rgba(20,20,26,.92);min-width:64px;text-align:right}
+  .rks-badge .num .label{font-size:9px;color:var(--dim);letter-spacing:.5px}
+  .rks-badge .num .val{font-size:17px;font-weight:700;color:#fff;line-height:1.1}
+
+  .select-body{flex:1;display:flex;align-items:center;padding:0 5vw 90px;
+    gap:4vw;min-height:0}
+
+  .song-list{flex:1;max-width:44vw;display:flex;flex-direction:column;
+    gap:2px;overflow-y:auto;scrollbar-width:none;
+    touch-action:none;cursor:grab;align-self:stretch;padding:0}
+  .song-list:active{cursor:grabbing}
+  .song-list::-webkit-scrollbar{display:none}
+  .empty{color:#666;font-size:13px;padding:20px 16px;line-height:1.8}
+
+  .song-row{display:flex;align-items:center;cursor:pointer;
+    padding:9px 14px 9px 16px;border-left:3px solid transparent;
+    transition:background .15s,border-color .15s,margin-left .15s;
+    margin-left:calc(var(--indent,0) * 14px);border-radius:0 2px 2px 0;flex-shrink:0}
+  .song-row:hover{background:rgba(255,255,255,.04)}
+  .song-row.selected{
+    background:#000;border-left-color:#fff;margin-left:0;padding-left:22px;
+    box-shadow:0 0 0 1px #222}
+  .song-row .title{font-size:14px;font-weight:600;color:#ddd;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;max-width:16vw}
+  .song-row .composer{
+    margin-left:0;
+    margin-top:2px;
+    font-size:11px;
+    color:var(--dim);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .song-row.selected .title{color:#fff}
+  .song-row.selected .composer{color:#999}
+  .song-meta{
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    flex:1;
+  }
+
+  .diff-tag{margin-left:auto;flex-shrink:0;width:48px;height:40px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:#fff;color:#111;font-weight:700;
+    clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+    line-height:1.1}
+  .diff-tag .lv{font-size:17px}
+  .diff-tag .nm{font-size:9px;font-weight:700;letter-spacing:.5px}
+  .song-row:not(.selected) .diff-tag{background:transparent;color:var(--dim);
+    clip-path:none;width:auto;font-size:12px;font-weight:400}
+
+  .jacket-wrap{flex:0 0 40vw;max-width:520px;display:flex;flex-direction:column;
+    align-items:flex-end;justify-content:center;padding-right:2vw}
+  .jacket-frame{width:100%;aspect-ratio:16/10;
+    transform:skewX(-10deg);overflow:hidden;
+    box-shadow:0 8px 40px rgba(0,0,0,.6);
+    background:#18181e center/cover no-repeat;}
+
+  .diff-area{width:100%;margin-top:12px;display:none;align-items:center;
+    justify-content:flex-start;gap:12px}
+  .diff-strip{display:flex;pointer-events:auto;
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 100%,0 100%);
+    background:#fff;font-weight:700;font-size:12px;height:42px}
+  .diff-strip .cell{padding:2px 12px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    cursor:pointer;border-right:1px solid #ddd;
+    transition:background .12s,color .12s;
+    gap:0;line-height:1.05;min-width:46px}
+  .diff-strip .cell .num{font-size:15px}
+  .diff-strip .cell .nm{font-size:10px;letter-spacing:.5px}
+  .diff-strip .cell[data-diff="EZ"]{color:#2ecc71}
+  .diff-strip .cell[data-diff="HD"]{color:#3498db}
+  .diff-strip .cell[data-diff="IN"]{color:#e74c3c}
+  .diff-strip .cell[data-diff="AT"]{color:#808080}
+  .diff-strip .cell[data-diff="SP"]{color:#f1c40f}
+  .diff-strip .cell[data-diff="EZ"].active{background:#2ecc71;color:#111}
+  .diff-strip .cell[data-diff="HD"].active{background:#3498db;color:#fff}
+  .diff-strip .cell[data-diff="IN"].active{background:#e74c3c;color:#fff}
+  .diff-strip .cell[data-diff="AT"].active{background:#808080;color:#fff}
+  .diff-strip .cell[data-diff="SP"].active{background:#f1c40f;color:#111}
+
+  .mirror-tag{font-size:11px;font-weight:600;color:#ccc;
+    background:#1a1a20;padding:4px 12px;border-radius:2px;
+    border:1px solid #2a2a30;cursor:pointer}
+  .mirror-tag.on{background:#fff;color:#000;border-color:#fff}
+
+  .best-info{display:flex;align-items:center;gap:10px;margin-left:auto;
+    padding:2px 4px;min-width:0}
+  .best-score{font-size:18px;font-weight:700;color:#fff;letter-spacing:.5px}
+  .best-acc{font-size:12px;color:#bbb;white-space:nowrap}
+  .best-rank{font-size:28px;font-weight:800;line-height:1;min-width:24px;
+    text-align:center;color:#777}
+
+  #start-btn{position:fixed;right:24px;bottom:24px;z-index:50;
+    width:64px;height:64px;border:none;background:#fff;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    clip-path:polygon(10px 0,100% 0,100% 100%,0 100%);
+    box-shadow:0 4px 20px rgba(0,0,0,.5)}
+  #start-btn:disabled{opacity:.35;cursor:not-allowed}
+  #start-btn .tri{width:0;height:0;
+    border-top:12px solid transparent;border-bottom:12px solid transparent;
+    border-left:18px solid #111;margin-left:6px}
+
+  /* ========== 游玩界面 ========== */
+  #game-screen{position:fixed;inset:0;display:none;background:#000;z-index:60;touch-action:none}
+  #game-canvas{width:100%;height:100%;display:block}
+  #hud{position:absolute;inset:0;pointer-events:none;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:14px 18px}
+  .hud-top{position:relative;display:flex;align-items:flex-start;justify-content:space-between}
+  .pause-icon-btn{pointer-events:auto;background:transparent;color:#fff;
+    border:none;cursor:pointer;font-size:24px;font-weight:800;line-height:1;
+    padding:4px 8px;letter-spacing:-2px}
+  .hud-combo-wrap{position:absolute;left:50%;top:0;transform:translateX(-50%);
+    text-align:center;pointer-events:none}
+  .hud-combo{font-size:38px;font-weight:800;line-height:1;
+    text-shadow:0 0 14px rgba(255,255,255,.55)}
+  .hud-combo-label{font-size:11px;font-weight:700;letter-spacing:2px;color:#ddd;margin-top:2px;
+    opacity:0;transition:opacity .1s}
+  .hud-score{font-size:26px;font-weight:700;letter-spacing:1px;
+    text-shadow:0 0 12px rgba(255,255,255,.45);min-width:120px;text-align:right}
+  .hud-bottom{display:flex;justify-content:space-between;align-items:flex-end;
+    padding:0 4px}
+  .hud-song{font-size:18px;font-weight:600;color:#ddd;text-shadow:0 0 8px rgba(0,0,0,.8)}
+  .hud-diff{font-size:18px;font-weight:600;color:#ddd;text-shadow:0 0 8px rgba(0,0,0,.8)}
+
+  #pause-overlay{position:absolute;inset:0;display:none;align-items:center;
+    justify-content:center;background:rgba(0,0,0,.78);z-index:70;pointer-events:auto}
+  .pause-card{background:#18181e;border:1px solid #2a2a30;border-radius:8px;
+    padding:26px 32px;display:flex;flex-direction:column;gap:12px;min-width:240px;text-align:center}
+  .pause-card h3{font-weight:400;font-size:18px;color:#ddd;margin-bottom:4px}
+
+  #result-modal{position:fixed;inset:0;display:none;align-items:center;
+    justify-content:center;background:rgba(0,0,0,.82);z-index:100}
+  .result-card{background:#18181e;border:1px solid #2a2a30;border-radius:8px;
+    padding:28px 36px;text-align:center;min-width:300px}
+  .result-card h2{font-weight:300;font-size:18px;color:#aaa;margin-bottom:8px}
+  .rank-big{font-size:64px;font-weight:800;line-height:1}
+  .result-stats{margin:14px 0;font-size:13px;color:#bbb;line-height:1.8}
+  .result-stats b{color:#fff}
+  .btn{pointer-events:auto;border:none;border-radius:3px;padding:9px 24px;
+    font-weight:700;cursor:pointer;font-size:13px}
+  .btn-primary{background:var(--accent);color:#111}
+  .btn-primary:hover{background:#ffe08a}
+  .btn-secondary{background:#333;color:#fff}
+  .btn-secondary:hover{background:#444}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:#222;color:#fff;padding:9px 20px;border-radius:4px;font-size:13px;
+    z-index:200;opacity:0;transition:opacity .25s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- ========== 选歌界面 ========== -->
+<div id="select-screen">
+  <div class="topbar">
+    <div class="back">←</div>
+    <div class="sort-info">
+      排序方式<br><b>难度</b>
+    </div>
+    <div class="spacer"></div>
+    <div class="res-status" id="res-status">资源: 未加载</div>
+    <div class="tool" id="btn-random">随机</div>
+    <div class="tool" id="btn-import">导入谱面(.pez)</div>
+    <div class="tool" id="btn-res">导入资源包(.zip/散装)</div>
+    <div class="tool" id="btn-settings">设置</div>
+  </div>
+
+  <div class="rks-badge">
+    <div class="avatar" id="rks-avatar">P</div>
+    <div class="num">
+      <span class="label">RKS</span>
+      <span class="val" id="rks-value">0.00</span>
+    </div>
+  </div>
+
+  <div class="select-body">
+    <div class="song-list" id="song-list"></div>
+    <div class="jacket-wrap">
+      <div class="jacket-frame" id="jacket-frame"></div>
+      <div class="diff-area" id="diff-area">
+        <div class="diff-strip" id="diff-strip">
+          <div class="cell" data-diff="EZ"><span class="num">-</span><span class="nm">EZ</span></div>
+          <div class="cell" data-diff="HD"><span class="num">-</span><span class="nm">HD</span></div>
+          <div class="cell" data-diff="IN"><span class="num">-</span><span class="nm">IN</span></div>
+          <div class="cell" data-diff="AT"><span class="num">-</span><span class="nm">AT</span></div>
+          <div class="cell" data-diff="SP" style="display:none"><span class="num">-</span><span class="nm">SP</span></div>
+        </div>
+        <div class="mirror-tag" id="mirror-tag">Mirror</div>
+        <div class="best-info" id="best-info">
+          <div class="best-score" id="best-score">-------</div>
+          <div class="best-acc" id="best-acc">--.--%</div>
+          <div class="best-rank" id="best-rank">-</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button id="start-btn" disabled><span class="tri"></span></button>
+</div>
+
+<div id="settings-modal" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78);z-index:150;">
+  <div class="result-card" style="min-width:340px;">
+    <h2>设置</h2>
+    <div style="font-size:13px;color:#bbb;margin:12px 0 4px;">
+      音符大小：<span id="note-scale-label"></span>
+    </div>
+    <input id="note-scale-range" type="range" min="0.05" max="1" step="0.01" style="width:100%;">
+
+    <div style="font-size:13px;color:#bbb;margin:16px 0 4px;">
+      延迟调整：<span id="offset-label"></span>
+    </div>
+    <input id="offset-range" type="range" min="-200" max="200" step="1" style="width:100%;">
+
+    <button class="btn btn-primary" id="settings-close" style="margin-top:18px;">关闭</button>
+  </div>
+</div>
+
+<!-- ========== 游玩界面 ========== -->
+<div id="game-screen">
+  <canvas id="game-canvas"></canvas>
+  <div id="hud">
+    <div class="hud-top">
+      <button class="pause-icon-btn" id="pause-btn" title="暂停">❚❚</button>
+      <div class="hud-combo-wrap">
+        <div class="hud-combo" id="hud-combo"></div>
+        <div class="hud-combo-label">COMBO</div>
+      </div>
+      <div class="hud-score" id="hud-score">0000000</div>
+    </div>
+    <div class="hud-bottom">
+      <div class="hud-song" id="hud-song"></div>
+      <div class="hud-diff" id="hud-diff"></div>
+    </div>
+  </div>
+
+  <div id="pause-overlay">
+    <div class="pause-card">
+      <h3>已暂停</h3>
+      <button class="btn btn-primary" id="resume-btn">继续</button>
+      <button class="btn btn-secondary" id="restart-btn">重新开始</button>
+      <button class="btn btn-secondary" id="auto-btn">Auto: 关</button>
+      <button class="btn btn-secondary" id="quit-btn">退出选歌</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 结算 ========== -->
+<div id="result-modal">
+  <div class="result-card">
+    <h2>游玩结果</h2>
+    <div class="rank-big" id="result-rank">φ</div>
+    <div class="result-stats">
+      分数 <b id="result-score">1000000</b><br>
+      准确率 <b id="result-acc">100.00%</b><br>
+      最大连击 <b id="result-combo">0</b><br>
+      <span style="color:#888">Perfect <b id="r-perfect">0</b> · Good <b id="r-good">0</b> · Bad <b id="r-bad">0</b> · Miss <b id="r-miss">0</b></span>
+    </div>
+    <button class="btn btn-primary" id="result-back">返回选歌</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   0. 配置
+   ============================================================ */
+const DEFAULT_RES_ZIP_URLS = [
+  './assets/DefaultResourcePackage.zip',
+  './DefaultResourcePackage.zip',
+  './assets/DefaultResourcePackage.ZIP',
+  './resources/DefaultResourcePackage.zip'
+];
+
+const FALLBACK_ASSET_URLS = {
+  click:      ['./assets/click.png'],
+  click_mh:   ['./assets/click_mh.png'],
+  drag:       ['./assets/drag.png'],
+  drag_mh:    ['./assets/drag_mh.png'],
+  flick:      ['./assets/flick.png'],
+  flick_mh:   ['./assets/flick_mh.png'],
+  hold:       ['./assets/hold.png'],
+  hold_mh:    ['./assets/hold_mh.png'],
+  hit_fx:     ['./assets/hit_fx.png'],
+  avatar:     ['./assets/avatar.png']
+};
+
+const FALLBACK_AUDIO_URLS = {
+  click: ['./assets/click.ogg'],
+  drag:  ['./assets/drag.ogg'],
+  flick: ['./assets/flick.ogg']
+};
+
+/* 判定线下落视觉速度：
+   buildFloorTables 中 normalized = raw / 5.0，
+   speed=10 时 normalized=2，配合 BASE_PPS=360，
+   每秒移动 720 逻辑像素。 */
+const BASE_PPS = 360;
+
+const DEFAULT_LINE_LENGTH = 2000;
+
+/* 音符纹理参考像素比例：
+   _mh 版本尺寸 1089x160，上一版中 160px 对应 44 * sy，
+   因此 1px = 44 * sy / 160。非 _mh（989x60）也使用同一像素比例。 */
+const NOTE_REF_H = 160;
+const NOTE_MH_DRAW_H = 44;
+const DEFAULT_NOTE_SCALE = 0.1;
+
+/* Hold 图集默认头/尾高度（原图像素） */
+const ASSET_META = {
+  holdAtlas: [50, 50],
+  holdAtlasMH: [50, 110]
+};
+
+const HIT_FX_DRAW_SIZE = 256;
+
+/* ============================================================
+   1. 资源系统
+   ============================================================ */
+const ASSETS = {
+  click: null, click_mh: null,
+  drag: null,  drag_mh: null,
+  flick: null, flick_mh: null,
+  hold: null,  hold_mh: null,
+  hit_fx: null
+};
+const ASSET_ASPECT = {};
+
+let audioCtx = null;
+const SFX_BUFFERS = { click: null, drag: null, flick: null };
+let HIT_FX_TINTED = null;
+const HIT_FX_COLS = 5, HIT_FX_ROWS = 6;
+
+function ensureAudioContext(){
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(AC) audioCtx = new AC();
+  }
+  if(audioCtx && audioCtx.state === 'suspended'){
+    audioCtx.resume().catch(()=>{});
+  }
+  return audioCtx;
+}
+
+function updateResStatus(text){
+  const el = document.getElementById('res-status');
+  if(el) el.textContent = '资源: ' + text;
+}
+
+function tintHitFx(img){
+  try{
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#ffdf6b';
+    g.fillRect(0, 0, c.width, c.height);
+    HIT_FX_TINTED = c;
+  }catch(e){
+    HIT_FX_TINTED = img;
+  }
+}
+
+function loadImageUrl(key, url){
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      ASSETS[key] = img;
+      const w = img.naturalWidth || img.width || 1;
+      const h = img.naturalHeight || img.height || 1;
+      ASSET_ASPECT[key] = w / h;
+      if(key === 'hit_fx') tintHitFx(img);
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
+async function loadAudioBufferFromUrl(key, url){
+  try{
+    const resp = await fetch(url);
+    if(!resp.ok) return false;
+    const buf = await resp.arrayBuffer();
+    const ctxA = ensureAudioContext();
+    if(!ctxA) return false;
+    const decoded = await ctxA.decodeAudioData(buf.slice(0));
+    SFX_BUFFERS[key] = decoded;
+    return true;
+  }catch(e){
+    console.warn('load sfx failed:', key, url, e);
+    return false;
+  }
+}
+
+async function loadAudioBufferFromBlob(key, blob){
+  try{
+    const ctxA = ensureAudioContext();
+    if(!ctxA) return false;
+    const buf = await blob.arrayBuffer();
+    const decoded = await ctxA.decodeAudioData(buf.slice(0));
+    SFX_BUFFERS[key] = decoded;
+    return true;
+  }catch(e){
+    console.warn('decode sfx blob failed:', key, e);
+    return false;
+  }
+}
+
+function playSfx(type){
+  const ctxA = ensureAudioContext();
+  if(!ctxA) return;
+  if(ctxA.state === 'suspended'){
+    ctxA.resume().catch(()=>{});
+  }
+  const buf = SFX_BUFFERS[type] || SFX_BUFFERS.click;
+  if(buf){
+    try{
+      const src = ctxA.createBufferSource();
+      src.buffer = buf;
+      const gain = ctxA.createGain();
+      gain.gain.value = 0.8;
+      src.connect(gain).connect(ctxA.destination);
+      src.start(ctxA.currentTime);
+      return;
+    }catch(e){}
+  }
+  try{
+    const osc = ctxA.createOscillator();
+    const gain = ctxA.createGain();
+    osc.type = type === 'flick' ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(type === 'drag' ? 660 : 880, ctxA.currentTime);
+    gain.gain.setValueAtTime(0.12, ctxA.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxA.currentTime + 0.06);
+    osc.connect(gain).connect(ctxA.destination);
+    osc.start();
+    osc.stop(ctxA.currentTime + 0.065);
+  }catch(e){}
+}
+
+function normalizeZipName(path){
+  return path.split('/').pop().toLowerCase();
+}
+
+function parseAssetMetaFromYml(text){
+  if(!text) return;
+  const m1 = String(text).match(/holdAtlas\s*:\s*\[\s*(\d+)\s*,\s*(\d+)\s*\]/i);
+  if(m1) ASSET_META.holdAtlas = [Number(m1[1]), Number(m1[2])];
+  const m2 = String(text).match(/holdAtlasMH\s*:\s*\[\s*(\d+)\s*,\s*(\d+)\s*\]/i);
+  if(m2) ASSET_META.holdAtlasMH = [Number(m2[1]), Number(m2[2])];
+}
+
+async function loadResourcesFromZip(zip){
+  const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+
+  const ymlName = names.find(n => /(^|\/)info\.ya?ml$/i.test(n));
+  if(ymlName){
+    try{
+      const ymlText = await zip.files[ymlName].async('string');
+      parseAssetMetaFromYml(ymlText);
+    }catch(e){}
+  }
+
+  const imgKeys = ['click','click_mh','drag','drag_mh','flick','flick_mh','hold','hold_mh','hit_fx'];
+  let loadedCount = 0;
+
+  for(const key of imgKeys){
+    const target = `${key}.png`;
+    const hit = names.find(n => normalizeZipName(n) === target);
+    if(!hit) continue;
+    const blob = await zip.files[hit].async('blob');
+    const url = URL.createObjectURL(blob);
+    const ok = await loadImageUrl(key, url);
+    if(ok) loadedCount++;
+  }
+
+  for(const key of ['click','drag','flick']){
+    const hit = names.find(n => normalizeZipName(n) === `${key}.ogg`);
+    if(!hit) continue;
+    const blob = await zip.files[hit].async('blob');
+    await loadAudioBufferFromBlob(key, blob);
+  }
+
+  if(loadedCount > 0){
+    updateResStatus('资源包已加载');
+    return true;
+  }
+  return false;
+}
+
+async function loadBulkFallbackResources(){
+  let loaded = 0;
+  for(const [key, urls] of Object.entries(FALLBACK_ASSET_URLS)){
+    if(key === 'avatar'){
+      for(const u of urls){
+        const ok = await loadImageUrl('avatar', u);
+        if(ok){
+          const el = document.getElementById('rks-avatar');
+          el.textContent = '';
+          el.style.backgroundImage = `url(${u})`;
+          break;
+        }
+      }
+      continue;
+    }
+    for(const u of urls){
+      const ok = await loadImageUrl(key, u);
+      if(ok){ loaded++; break; }
+    }
+  }
+  for(const [key, urls] of Object.entries(FALLBACK_AUDIO_URLS)){
+    for(const u of urls){
+      const ok = await loadAudioBufferFromUrl(key, u);
+      if(ok) break;
+    }
+  }
+  if(loaded > 0){
+    updateResStatus('散装资源已加载');
+    return true;
+  }
+  return false;
+}
+
+async function loadDefaultResources(){
+  if(location.protocol !== 'file:' && window.JSZip){
+    for(const url of DEFAULT_RES_ZIP_URLS){
+      try{
+        const resp = await fetch(url);
+        if(resp.ok){
+          const buf = await resp.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
+          const ok = await loadResourcesFromZip(zip);
+          if(ok) return;
+        }
+      }catch(e){}
+    }
+  }
+  const bulkOk = await loadBulkFallbackResources();
+  if(bulkOk) return;
+
+  if(location.protocol === 'file:'){
+    updateResStatus('file://需手动导入zip');
+    toast('本地 file:// 请点顶部「导入资源包」选 zip');
+  }else{
+    updateResStatus('默认绘制(未找到zip)');
+  }
+}
+
+document.getElementById('btn-res').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.zip,.png,.ogg';
+  inp.multiple = true;
+  inp.onchange = async () => {
+    const files = Array.from(inp.files);
+    const zipFile = files.find(f => f.name.toLowerCase().endsWith('.zip'));
+    if(zipFile && window.JSZip){
+      try{
+        const zip = await JSZip.loadAsync(zipFile);
+        const ok = await loadResourcesFromZip(zip);
+        toast(ok ? '资源包导入成功' : 'zip 内未找到有效图片');
+      }catch(e){ toast('资源包解压失败'); }
+      return;
+    }
+    let loaded = 0;
+    for(const f of files){
+      const bn = f.name.toLowerCase();
+      const key = bn.replace(/\.(png|ogg)$/, '');
+      if(bn.endsWith('.png') && key in ASSETS){
+        const url = URL.createObjectURL(f);
+        if(await loadImageUrl(key, url)) loaded++;
+      }else if(bn.endsWith('.ogg') &&
+               (key === 'click' || key === 'drag' || key === 'flick')){
+        await loadAudioBufferFromBlob(key, f);
+      }
+    }
+    if(loaded > 0){
+      updateResStatus('散装资源已手动导入');
+      toast('散装资源导入成功');
+    }else{
+      toast('未识别到有效资源文件');
+    }
+  };
+  inp.click();
+};
+
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', async e => {
+  e.preventDefault();
+  const files = Array.from(e.dataTransfer.files || []);
+  for(const f of files){
+    const bn = f.name.toLowerCase();
+    if(bn.endsWith('.pez')){
+      await importPez(f);
+    }else if(bn.endsWith('.zip') && window.JSZip){
+      try{
+        const zip = await JSZip.loadAsync(f);
+        const ok = await loadResourcesFromZip(zip);
+        if(ok) toast('拖入资源包加载成功');
+      }catch(err){ toast('拖入 zip 解压失败'); }
+    }
+  }
+});
+
+/* ============================================================
+   2. 全局状态
+   ============================================================ */
+const S = {
+  songs: [],
+  current: null,
+  diff: 'EZ',
+  mirror: false,
+  autoPlay: false,
+  records: JSON.parse(localStorage.getItem('pgr_records') || '{}'),
+
+  playing: false, paused: false,
+  audio: null,
+  t0: 0, pausedAt: 0, pauseChartTime: 0,
+  raf: 0,
+
+  chart: null,
+  totalNotes: 0,
+  songEnd: 0,
+  lineStates: [],
+
+  perfect:0, good:0, bad:0, miss:0,
+  combo:0, maxCombo:0,
+  scoreUnits: 0,
+
+  hitEffects: [],
+  activePointers: new Map(),
+
+  noteScale: (() => {
+    const v = parseFloat(localStorage.getItem('pgr_note_scale'));
+    return Number.isFinite(v) ? v : DEFAULT_NOTE_SCALE;
+  })(),
+
+  userOffsetMs: (() => {
+    const v = parseFloat(localStorage.getItem('pgr_offset_ms'));
+    return Number.isFinite(v) ? v : 0;
+  })(),
+};
+
+let previewAudio = null;
+let previewSongId = null;
+let previewTimer = null;
+
+const JUDGE = { PERFECT: 0.080, GOOD: 0.120, BAD: 0.150 };
+const FIXED_HIT_HALF_H = 160;
+const DIFF_COLOR = { EZ:'#2ecc71', HD:'#3498db', IN:'#e74c3c', AT:'#808080', SP:'#f1c40f' };
+const DIFF_ORDER = ['EZ','HD','IN','AT','SP'];
+const DEFAULT_CONST = { EZ:6, HD:10, IN:16, AT:16, SP:16 };
+const CANVAS_W = 1350, CANVAS_H = 900;
+
+const RANK_VALUE = { F:0, C:1, B:2, A:3, S:4, V:5, blueV:6, phi:7 };
+
+function fmtLevel(lv){
+  const n = Number(lv);
+  if(!Number.isFinite(n)) return '?';
+  return String(Math.floor(n));
+}
+
+function clientToCanvas(clientX, clientY){
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (clientX - r.left) * CANVAS_W / r.width,
+    y: (clientY - r.top) * CANVAS_H / r.height
+  };
+}
+
+function calcRankKey(score, noBadMiss){
+  if(score >= 1000000) return 'phi';
+  if(noBadMiss) return 'blueV';
+  if(score >= 960000) return 'V';
+  if(score >= 920000) return 'S';
+  if(score >= 880000) return 'A';
+  if(score >= 820000) return 'B';
+  if(score >= 700000) return 'C';
+  return 'F';
+}
+
+function rankColor(rk){
+  if(rk === 'phi') return '#ffd166';
+  if(rk === 'blueV') return '#4fc3f7';
+  if(rk === 'F') return 'rgba(255,255,255,0.65)';
+  return '#ffffff';
+}
+
+function rankDisplay(rk){
+  if(rk === 'phi') return 'φ';
+  if(rk === 'blueV') return 'V';
+  return rk;
+}
+
+function shouldUpdateRank(oldRank, newRank){
+  if(oldRank === 'blueV') return newRank === 'phi';
+  return (RANK_VALUE[newRank] ?? 0) > (RANK_VALUE[oldRank] ?? 0);
+}
+
+/* ============================================================
+   3. 选歌预览（无进度条 UI）
+   ============================================================ */
+function stopPreview(){
+  if(previewTimer){
+    clearInterval(previewTimer);
+    previewTimer = null;
+  }
+  if(previewAudio){
+    try{ previewAudio.pause(); }catch(e){}
+    previewAudio = null;
+  }
+  previewSongId = null;
+}
+
+function startPreview(song){
+  if(!song || !song.audioUrl) return;
+  const start = Number.isFinite(song.previewStart) ? Math.max(0, song.previewStart) : 0;
+  const end = (Number.isFinite(song.previewEnd) && song.previewEnd > start)
+    ? song.previewEnd : start + 15;
+
+  if(previewAudio && previewSongId === song.id && !previewAudio.paused){
+    return;
+  }
+  stopPreview();
+
+  previewSongId = song.id;
+  previewAudio = new Audio(song.audioUrl);
+  previewAudio.preload = 'auto';
+  previewAudio.volume = 0.65;
+
+  const tryPlay = () => {
+    if(!previewAudio) return;
+    try{ previewAudio.currentTime = start; }catch(e){}
+    previewAudio.play().catch(()=>{});
+  };
+
+  previewAudio.addEventListener('loadedmetadata', tryPlay);
+  tryPlay();
+
+  previewTimer = setInterval(() => {
+    if(!previewAudio || !S.current || S.current.id !== previewSongId) return;
+    const t = previewAudio.currentTime || 0;
+    if(t >= end || t < start - 0.5){
+      try{ previewAudio.currentTime = start; }catch(e){}
+      previewAudio.play().catch(()=>{});
+    }
+  }, 120);
+}
+
+/* ============================================================
+   4. 缓动与 RPE 解析
+   ============================================================ */
+function ease(type, p){
+  p = Math.max(0, Math.min(1, p));
+  const t = p;
+  switch(type){
+    case 1: return t;
+    case 2: return Math.sin((t * Math.PI) / 2);
+    case 3: return 1 - Math.cos((t * Math.PI) / 2);
+    case 4: return 1 - (1 - t) * (1 - t);
+    case 5: return t * t;
+    case 6: return -(Math.cos(Math.PI * t) - 1) / 2;
+    case 7: return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    case 8: return 1 - Math.pow(1 - t, 3);
+    case 9: return t * t * t;
+    case 10: return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    case 11: return 1 - Math.pow(1 - t, 4);
+    case 12: return Math.pow(t, 4);
+    case 13: return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+    case 14: return 1 - Math.pow(1 - t, 5);
+    case 15: return Math.pow(t, 5);
+    case 16: return t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2;
+    case 17: return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+    case 18: return t === 0 ? 0 : Math.pow(2, 10 * t - 10);
+    case 19: return t === 0 ? 0 : t === 1 ? 1 : t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2;
+    case 20: return Math.sqrt(1 - Math.pow(t - 1, 2));
+    case 21: return 1 - Math.sqrt(1 - Math.pow(t, 2));
+    case 22: return t < 0.5 ? (1 - Math.sqrt(1 - Math.pow(2 * t, 2))) / 2 : (Math.sqrt(1 - Math.pow(-2 * t + 2, 2)) + 1) / 2;
+    case 23: { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+    case 24: { const c1 = 1.70158, c3 = c1 + 1; return c3 * t * t * t - c1 * t * t; }
+    case 25: { const c2 = 1.70158 * 1.525; return t < 0.5 ? (Math.pow(2 * t, 2) * ((c2 + 1) * 2 * t - c2)) / 2 : (Math.pow(2 * t - 2, 2) * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2; }
+    case 26: { if (t === 0 || t === 1) return t; const c4 = (2 * Math.PI) / 3; return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1; }
+    case 27: { if (t === 0 || t === 1) return t; const c4 = (2 * Math.PI) / 3; return -Math.pow(2, 10 * t - 10) * Math.sin((t * 10 - 10.75) * c4); }
+    case 28: { if (t === 0 || t === 1) return t; const c5 = (2 * Math.PI) / 4.5; return t < 0.5 ? -(Math.pow(2, 20 * t - 10) * Math.sin((20 * t - 11.125) * c5)) / 2 : (Math.pow(2, -20 * t + 10) * Math.sin((20 * t - 11.125) * c5)) / 2 + 1; }
+    case 29: { const n1 = 7.5625, d1 = 2.75; if (t < 1 / d1) return n1 * t * t; if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75; if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375; return n1 * (t -= 2.625 / d1) * t + 0.984375; }
+    case 30: return 1 - ease(29, 1 - t);
+    case 31: return t < 0.5 ? (1 - ease(29, 1 - 2 * t)) / 2 : (1 + ease(29, 2 * t - 1)) / 2;
+    default: return t;
+  }
+}
+
+function bezierEase(pts, p){
+  if(!pts || pts.length < 4) return p;
+  const [x1,y1,x2,y2] = pts;
+  let lo=0, hi=1, u=p;
+  for(let i=0;i<20;i++){
+    u = (lo+hi)/2;
+    const x = 3*(1-u)*(1-u)*u*x1 + 3*(1-u)*u*u*x2 + u*u*u;
+    if(x < p) lo = u; else hi = u;
+  }
+  return 3*(1-u)*(1-u)*u*y1 + 3*(1-u)*u*u*y2 + u*u*u;
+}
+
+function toBeat(v){
+  if(Array.isArray(v)){
+    const a = Number(v[0]) || 0;
+    const b = Number(v[1]) || 0;
+    const c = Number(v[2]) || 1;
+    return a + (c ? b / c : 0);
+  }
+  return Number(v) || 0;
+}
+
+function beatToSec(beat, bpmSegs){
+  let sec = 0;
+  for(let i=0;i<bpmSegs.length;i++){
+    const seg = bpmSegs[i];
+    const nextBeat = i+1 < bpmSegs.length ? bpmSegs[i+1].beat : Infinity;
+    if(beat <= seg.beat) break;
+    const endBeat = Math.min(beat, nextBeat);
+    if(endBeat > seg.beat){
+      sec += (endBeat - seg.beat) * 60 / seg.bpm;
+    }
+    if(beat <= nextBeat) break;
+  }
+  return sec;
+}
+
+function evalTrack(events, timeSec, bpmSegs, defaultVal = 0, beforeFirst = 0){
+  if(!events || !events.length) return defaultVal;
+  const firstSt = beatToSec(events[0].startTime, bpmSegs);
+  if(timeSec < firstSt) return beforeFirst;
+
+  let val = beforeFirst;
+  for(let i=0;i<events.length;i++){
+    const ev = events[i];
+    const st = beatToSec(ev.startTime, bpmSegs);
+    const et = beatToSec(ev.endTime, bpmSegs);
+
+    if(timeSec < st) break;
+    if(timeSec >= et){
+      val = ev.end;
+      continue;
+    }
+
+    const span = et - st;
+    let p = span <= 0 ? 1 : (timeSec - st) / span;
+    const el = ev.easingLeft ?? 0;
+    const er = ev.easingRight ?? 1;
+    const ep = el + (er - el) * p;
+
+    if(ev.bezier === 1 && ev.bezierPoints && ev.bezierPoints.length >= 4){
+      let coords = ev.bezierPoints;
+      if(Array.isArray(coords[0])) coords = coords.map(pt => pt[1]);
+      return ev.start + (ev.end - ev.start) * bezierEase(coords, ep);
+    }
+    return ev.start + (ev.end - ev.start) * ease(ev.easingType ?? 1, ep);
+  }
+  return val;
+}
+
+function normalizeEvent(ev){
+  if(!ev) return null;
+  return {
+    startTime: toBeat(ev.startTime),
+    endTime: toBeat(ev.endTime),
+    start: Number(ev.start) || 0,
+    end: Number(ev.end) || 0,
+    easingType: Number(ev.easingType) || 1,
+    easingLeft: ev.easingLeft !== undefined ? Number(ev.easingLeft) : 0,
+    easingRight: ev.easingRight !== undefined ? Number(ev.easingRight) : 1,
+    bezier: Number(ev.bezier) || 0,
+    bezierPoints: ev.bezierPoints || null,
+    isDisabled: !!ev.isDisabled
+  };
+}
+
+function parseRPE(json){
+  const meta = json.META || {};
+  let bpmList = (json.BPMList || []).map(b => ({
+    beat: toBeat(b.startTime),
+    bpm: Number(b.bpm) || 120
+  }));
+  if(!bpmList.length) bpmList.push({beat:0, bpm:120});
+  bpmList.sort((a,b)=>a.beat-b.beat);
+  if(bpmList[0].beat > 0) bpmList.unshift({beat:0, bpm:bpmList[0].bpm});
+
+  const offsetMs = Number(meta.offset) || 0;
+
+  const lines = (json.judgeLineList || []).map((line) => {
+    const layers = (line.eventLayers || []).filter(Boolean).map(layer => {
+      const clean = (arr) => (arr || [])
+        .map(normalizeEvent)
+        .filter(ev => ev && !ev.isDisabled)
+        .sort((a,b)=>a.startTime-b.startTime);
+      return {
+        moveX:  clean(layer.moveXEvents),
+        moveY:  clean(layer.moveYEvents),
+        rotate: clean(layer.rotateEvents),
+        alpha:  clean(layer.alphaEvents),
+        speed:  clean(layer.speedEvents),
+      };
+    });
+
+    const notes = (line.notes || []).filter(Boolean).map(n => ({
+      type: Number(n.type) || 1,
+      startTime: toBeat(n.startTime),
+      endTime: toBeat(n.endTime ?? n.startTime),
+      positionX: Number(n.positionX) || 0,
+      above: n.above !== undefined ? Number(n.above) : 1,
+      alpha: n.alpha !== undefined ? Number(n.alpha) : 255,
+      speed: Number(n.speed) || 1,
+      size: Number(n.size) || 1,
+      yOffset: Number(n.yOffset) || 0,
+      isFake: Number(n.isFake) || 0,
+      visibleTime: Number(n.visibleTime) || 999,
+    }));
+    return { layers, notes, isCover: line.isCover ?? 1 };
+  });
+
+  const allNotes = [];
+  lines.forEach((line, li) => {
+    line.notes.forEach(n => {
+      allNotes.push({
+        ...n,
+        lineIndex: li,
+        startSec: beatToSec(n.startTime, bpmList),
+        endSec: beatToSec(n.endTime, bpmList),
+        graded: false,
+        holding: false,
+        holdSource: null,
+        isMulti: false,
+      });
+    });
+  });
+  allNotes.sort((a,b)=>a.startSec - b.startSec);
+
+  for(let i=0;i<allNotes.length;i++){
+    const a = allNotes[i];
+    if(a.isFake) continue;
+    for(let j=0;j<allNotes.length;j++){
+      if(i === j || allNotes[j].isFake) continue;
+      if(Math.abs(allNotes[j].startSec - a.startSec) <= 0.025){
+        a.isMulti = true;
+        allNotes[j].isMulti = true;
+      }
+    }
+  }
+
+  const chart = { meta, bpmList, offsetMs, lines, allNotes, floorTables: [], floorDt: 0.01 };
+  buildFloorTables(chart);
+  return chart;
+}
+
+/* ============================================================
+   5. 判定线速度与 Floor Position
+   ============================================================ */
+function canvasToLineLocal(px, py, st){
+  const sx = CANVAS_W / 1350;
+  const sy = CANVAS_H / 900;
+
+  const wx = (px - CANVAS_W / 2) / sx - st.x;
+  const dy = (py - CANVAS_H / 2) / sy + st.y;
+
+  const rad = st.rot * Math.PI / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const localX = wx * cos + dy * sin;
+  const localYMathUp = wx * sin - dy * cos;
+  return { localX, localYMathUp };
+}
+
+function getBaseNotePxScale(sy){
+  return NOTE_MH_DRAW_H * sy / NOTE_REF_H;
+}
+
+function getNotePxScale(sy, size){
+  return getBaseNotePxScale(sy) * (size || 1) * S.noteScale;
+}
+
+function pointInNoteJudgeArea(n, pointer, time){
+  if(!pointer || !pointer.hasPos) return true;
+
+  const st = S.lineStates[n.lineIndex];
+  if(!st) return false;
+
+  const pt = canvasToLineLocal(pointer.x, pointer.y, st);
+  const notePos = getNoteScreenPos(n, st, time);
+
+  const sy = CANVAS_H / 900;
+  const baseScale = getBaseNotePxScale(sy);
+  const nonMhWidth = 989 * baseScale;
+  const halfW = nonMhWidth * 0.5 * 0.5;
+
+  const dx = Math.abs(pt.localX - notePos.localX);
+  const dy = Math.abs(pt.localYMathUp - notePos.localYMathUp);
+
+  return dx <= halfW && dy <= FIXED_HIT_HALF_H;
+}
+
+function evalLineSpeedRaw(line, timeSec, bpmSegs){
+  let sum = 0;
+  let has = false;
+  for(const layer of line.layers){
+    if(layer.speed.length){
+      const allZero = layer.speed.every(ev => ev.start === 0 && ev.end === 0);
+      if(allZero) continue;
+      has = true;
+      sum += evalTrack(layer.speed, timeSec, bpmSegs, 0, 0);
+    }
+  }
+  if(!has) return 10;
+  return sum;
+}
+
+function buildFloorTables(chart){
+  const maxNoteEnd = chart.allNotes.reduce((m,n)=>Math.max(m, n.endSec), 0);
+  const maxT = Math.max(10, maxNoteEnd + 8);
+  const dt = chart.floorDt;
+  const steps = Math.ceil(maxT / dt) + 2;
+
+  chart.floorTables = chart.lines.map(line => {
+    const table = new Float32Array(steps);
+    let acc = 0;
+    for(let i=1;i<steps;i++){
+      const tMid = (i - 0.5) * dt;
+      const raw = evalLineSpeedRaw(line, tMid, chart.bpmList);
+      const normalized = raw / 5.0;
+      acc += normalized * dt;
+      table[i] = acc;
+    }
+    return table;
+  });
+}
+
+function getFloorPos(chart, lineIndex, timeSec){
+  const table = chart.floorTables[lineIndex];
+  if(!table) return 0;
+  if(timeSec <= 0) return 0;
+  const f = timeSec / chart.floorDt;
+  const i = Math.floor(f);
+  if(i >= table.length - 1) return table[table.length - 1];
+  if(i < 0) return 0;
+  const frac = f - i;
+  return table[i] + (table[i+1] - table[i]) * frac;
+}
+
+function evaluateLines(chart, timeSec){
+  const states = [];
+  for(const line of chart.lines){
+    let x = 0, y = 0, rot = 0;
+    let alphaMul = 1;
+    let hasAlpha = false;
+
+    for(const layer of line.layers){
+      x += evalTrack(layer.moveX, timeSec, chart.bpmList, 0, 0);
+      y += evalTrack(layer.moveY, timeSec, chart.bpmList, 0, 0);
+      rot += evalTrack(layer.rotate, timeSec, chart.bpmList, 0, 0);
+
+      if(layer.alpha && layer.alpha.length){
+        const allZero = layer.alpha.every(ev => ev.start === 0 && ev.end === 0);
+        if(!allZero){
+          hasAlpha = true;
+          const a = evalTrack(layer.alpha, timeSec, chart.bpmList, 0, 0);
+          alphaMul *= Math.max(0, Math.min(1, a / 255));
+        }
+      }
+    }
+
+    const alpha = hasAlpha ? alphaMul : 0;
+    const rawSpeed = evalLineSpeedRaw(line, timeSec, chart.bpmList);
+
+    if(!Number.isFinite(x)) x = 0;
+    if(!Number.isFinite(y)) y = 0;
+    if(!Number.isFinite(rot)) rot = 0;
+
+    states.push({ x, y, rot, alpha, speed: rawSpeed / 10 });
+  }
+  if(S.mirror){
+    states.forEach(s => { s.x = -s.x; s.rot = -s.rot; });
+  }
+  return states;
+}
+
+/* ============================================================
+   6. 选歌界面
+   ============================================================ */
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function getSongLevelForDiff(song, diff){
+  if(!song || !song.diffs || !song.diffs[diff]) return 0;
+  const lv = Number(song.diffs[diff].level);
+  return Number.isFinite(lv) ? lv : 0;
+}
+
+function sortSongsByCurrentDiff(){
+  S.songs.sort((a, b) => {
+    const la = getSongLevelForDiff(a, S.diff);
+    const lb = getSongLevelForDiff(b, S.diff);
+    if (lb !== la) return lb - la;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+}
+
+function buildRowTagHtml(song, isSelected){
+  const diff = song.diffs && song.diffs[S.diff];
+  if(!diff) return '<span class="diff-tag"></span>';
+
+  const lv = fmtLevel(diff.level);
+  if(isSelected){
+    const color = DIFF_COLOR[S.diff] || '#fff';
+    return `<span class="diff-tag"><span class="lv">${lv}</span><span class="nm" style="color:${color}">${S.diff}</span></span>`;
+  }
+  return `<span class="diff-tag">${lv}</span>`;
+}
+
+function updateListPadding(){
+  const list = document.getElementById('song-list');
+  if(!list) return;
+  const h = list.clientHeight || 0;
+  const pad = Math.max(20, Math.floor(h / 2) - 24);
+  list.style.paddingTop = pad + 'px';
+  list.style.paddingBottom = pad + 'px';
+}
+
+function centerRowInList(song){
+  const list = document.getElementById('song-list');
+  if(!list || !song) return;
+  const idx = S.songs.indexOf(song);
+  if(idx < 0) return;
+  const row = list.children[idx];
+  if(!row) return;
+  const listRect = list.getBoundingClientRect();
+  const rowRect = row.getBoundingClientRect();
+  const listCenter = (listRect.top + listRect.bottom) / 2;
+  const rowCenter = (rowRect.top + rowRect.bottom) / 2;
+  list.scrollTop += rowCenter - listCenter;
+}
+
+function renderSongList(){
+  const list = document.getElementById('song-list');
+  if(!S.songs.length){
+    list.innerHTML = '<div class="empty">点击顶部「导入谱面」加载 .pez；<br>或把 .pez 放到 charts/ 目录；<br>默认资源包放 assets/DefaultResourcePackage.zip</div>';
+    updateListPadding();
+    return;
+  }
+  sortSongsByCurrentDiff();
+  list.innerHTML = '';
+  S.songs.forEach((song, idx) => {
+    const row = document.createElement('div');
+    row.className = 'song-row' + (S.current === song ? ' selected' : '');
+    row.dataset.idx = String(idx);
+    row.style.setProperty('--indent', Math.min(idx, 8));
+    row.innerHTML = `
+      <div class="song-meta">
+        <span class="title">${escapeHtml(song.name)}</span>
+        <span class="composer">${escapeHtml(song.composer || '')}</span>
+      </div>
+      ${buildRowTagHtml(song, S.current === song)}
+    `;
+    list.appendChild(row);
+  });
+  updateListPadding();
+  if(S.current) centerRowInList(S.current);
+}
+
+function refreshRowSelection(){
+  const list = document.getElementById('song-list');
+  const rows = list.querySelectorAll('.song-row');
+  rows.forEach((row, idx) => {
+    const song = S.songs[idx];
+    if(!song) return;
+    const isSel = song === S.current;
+    row.classList.toggle('selected', isSel);
+    const tag = row.querySelector('.diff-tag');
+    if(tag){
+      const diff = song.diffs && song.diffs[S.diff];
+      if(!diff){
+        tag.innerHTML = '';
+      }else if(isSel){
+        const lv = fmtLevel(diff.level);
+        const color = DIFF_COLOR[S.diff] || '#fff';
+        tag.innerHTML = `<span class="lv">${lv}</span><span class="nm" style="color:${color}">${S.diff}</span>`;
+      }else{
+        tag.textContent = fmtLevel(diff.level);
+      }
+    }
+  });
+}
+
+(function setupListDragSelect(){
+  const listEl = document.getElementById('song-list');
+  let activeId = null;
+  let startY = 0;
+  let startScroll = 0;
+  let moved = false;
+  let downIdx = -1;
+
+  function selectByCenter(){
+    if(!S.songs.length) return;
+    const listRect = listEl.getBoundingClientRect();
+    const listCenter = (listRect.top + listRect.bottom) / 2;
+    const rows = listEl.querySelectorAll('.song-row');
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    rows.forEach((row, idx) => {
+      const r = row.getBoundingClientRect();
+      const c = (r.top + r.bottom) / 2;
+      const d = Math.abs(c - listCenter);
+      if(d < bestDist){
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    if(bestIdx >= 0 && S.songs[bestIdx] && S.songs[bestIdx] !== S.current){
+      selectSong(S.songs[bestIdx], true);
+    }
+  }
+
+  listEl.addEventListener('pointerdown', (e) => {
+    if(e.button !== undefined && e.button !== 0) return;
+    if(e.target.closest('.empty')) return;
+    ensureAudioContext();
+    activeId = e.pointerId;
+    startY = e.clientY;
+    startScroll = listEl.scrollTop;
+    moved = false;
+    const row = e.target.closest('.song-row');
+    downIdx = row ? Number(row.dataset.idx) : -1;
+    try{ listEl.setPointerCapture(e.pointerId); }catch(_){}
+  });
+
+  listEl.addEventListener('pointermove', (e) => {
+    if(activeId !== e.pointerId) return;
+    const dy = e.clientY - startY;
+    if(!moved && Math.abs(dy) > 4){
+      moved = true;
+    }
+    if(!moved) return;
+    e.preventDefault();
+    listEl.scrollTop = startScroll - dy;
+    selectByCenter();
+  }, { passive: false });
+
+  const finish = (e) => {
+    if(activeId !== e.pointerId) return;
+    activeId = null;
+    try{ listEl.releasePointerCapture(e.pointerId); }catch(_){}
+    if(!moved && downIdx >= 0){
+      const song = S.songs[downIdx];
+      if(song){
+        selectSong(song, false);
+        centerRowInList(song);
+      }
+    }else if(moved && S.current){
+      if(S._dragDiffChanged){
+        S._dragDiffChanged = false;
+        renderSongList();
+        centerRowInList(S.current);
+      }
+      ensureAudioContext();
+      startPreview(S.current);
+    }
+    moved = false;
+    downIdx = -1;
+  };
+  listEl.addEventListener('pointerup', finish);
+  listEl.addEventListener('pointercancel', finish);
+})();
+
+function updateDiffStrip(){
+  const song = S.current;
+  document.querySelectorAll('.diff-strip .cell').forEach(cell => {
+    const d = cell.dataset.diff;
+    const diff = song && song.diffs[d];
+    cell.style.display = diff ? 'flex' : 'none';
+    if(diff) cell.querySelector('.num').textContent = fmtLevel(diff.level);
+    cell.classList.toggle('active', d === S.diff);
+  });
+  document.getElementById('mirror-tag').classList.toggle('on', S.mirror);
+}
+
+function updateBestInfo(){
+  const scoreEl = document.getElementById('best-score');
+  const accEl = document.getElementById('best-acc');
+  const rankEl = document.getElementById('best-rank');
+  if(!scoreEl || !accEl || !rankEl) return;
+
+  if(!S.current || !S.diff){
+    scoreEl.textContent = '-------';
+    accEl.textContent = '--.--%';
+    rankEl.textContent = '-';
+    rankEl.style.color = '#777';
+    rankEl.style.opacity = '1';
+    return;
+  }
+
+  const key = `${S.current.id}_${S.diff}`;
+  const rec = S.records[key];
+  if(!rec){
+    scoreEl.textContent = '-------';
+    accEl.textContent = '--.--%';
+    rankEl.textContent = '-';
+    rankEl.style.color = '#777';
+    rankEl.style.opacity = '1';
+    return;
+  }
+
+  const score = (rec.score != null) ? rec.score : Math.round((rec.acc || 0) * 10000);
+  const acc = Number(rec.acc) || 0;
+  let rk = rec.rank;
+  if(!rk){
+    rk = calcRankKey(score, false);
+  }
+
+  scoreEl.textContent = String(score).padStart(7, '0');
+  accEl.textContent = acc.toFixed(2) + '%';
+  rankEl.textContent = rankDisplay(rk);
+  rankEl.style.color = rankColor(rk);
+  rankEl.style.opacity = (rk === 'F') ? '0.65' : '1';
+}
+
+function updateStartBtn(){
+  const ok = S.current && S.current.diffs[S.diff] && S.current.diffs[S.diff].chart;
+  document.getElementById('start-btn').disabled = !ok;
+}
+
+function selectSong(song, fromDrag){
+  if(!song) return;
+  const prevDiff = S.diff;
+  S.current = song;
+  const avail = DIFF_ORDER.filter(d => song.diffs[d]);
+  if(!avail.includes(S.diff)) S.diff = avail[0] || 'EZ';
+  const diffChanged = S.diff !== prevDiff;
+
+  const frame = document.getElementById('jacket-frame');
+  frame.style.backgroundImage = song.coverUrl ? `url(${song.coverUrl})` : 'none';
+
+  document.getElementById('diff-area').style.display = 'flex';
+  updateDiffStrip();
+  updateBestInfo();
+  updateStartBtn();
+
+  if(fromDrag){
+    refreshRowSelection();
+    if(diffChanged) S._dragDiffChanged = true;
+  }else{
+    if(diffChanged){
+      renderSongList();
+      centerRowInList(song);
+    }else{
+      refreshRowSelection();
+      centerRowInList(song);
+    }
+    ensureAudioContext();
+    startPreview(song);
+  }
+}
+
+function changeDiff(diff){
+  if(!S.current || !S.current.diffs[diff]) return;
+  S.diff = diff;
+  updateDiffStrip();
+  renderSongList();
+  centerRowInList(S.current);
+  updateBestInfo();
+  updateStartBtn();
+}
+
+/* ============================================================
+   7. 游玩流程与判定
+   ============================================================ */
+let canvas, ctx;
+
+function startGame(){
+  if(!S.current){ toast('请先导入并选择曲目'); return; }
+  const diff = S.current.diffs[S.diff];
+  if(!diff || !diff.chart){ toast('该难度没有可用谱面'); return; }
+
+  ensureAudioContext();
+  stopPreview();
+
+  S.chart = diff.chart;
+  S.totalNotes = S.chart.allNotes.filter(n => !n.isFake).length;
+  S.songEnd = S.chart.allNotes.reduce((m,n)=>Math.max(m,n.endSec), 0);
+
+  document.getElementById('select-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'block';
+  document.getElementById('pause-overlay').style.display = 'none';
+  document.getElementById('result-modal').style.display = 'none';
+
+  if(!canvas){
+    canvas = document.getElementById('game-canvas');
+    ctx = canvas.getContext('2d');
+    window.addEventListener('resize', resizeCanvas);
+    bindGameInput();
+  }
+  resizeCanvas();
+
+  S.perfect=S.good=S.bad=S.miss=0;
+  S.combo=0; S.maxCombo=0; S.scoreUnits=0;
+  S.hitEffects = [];
+  S.activePointers.clear();
+  S._dragDiffChanged = false;
+  S.chart.allNotes.forEach(n => { n.graded=false; n.holding=false; n.holdSource=null; });
+
+  if(S.audio){ S.audio.pause(); S.audio=null; }
+  if(S.current.audioUrl){
+    S.audio = new Audio(S.current.audioUrl);
+    S.audio.currentTime = 0;
+    S.audio.play().catch(()=>{});
+  }
+  S.t0 = performance.now();
+  S.playing = true; S.paused = false;
+
+  document.getElementById('hud-song').textContent = S.current.name;
+  document.getElementById('hud-diff').textContent =
+    `${S.diff} Lv.${fmtLevel(diff.level)}`;
+
+  if(S.raf) cancelAnimationFrame(S.raf);
+  gameLoop();
+}
+
+function resizeCanvas(){
+  canvas.width = CANVAS_W;
+  canvas.height = CANVAS_H;
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+}
+
+function getChartTime(){
+  const now = performance.now();
+  const audioTime = (now - S.t0) / 1000;
+  return audioTime
+    + ((S.chart && S.chart.offsetMs) || 0) / 1000
+    + (S.userOffsetMs || 0) / 1000;
+}
+
+function bindGameInput(){
+  const el = document.getElementById('game-screen');
+
+  el.addEventListener('pointerdown', (e) => {
+    if(!S.playing || S.paused) return;
+    e.preventDefault();
+    ensureAudioContext();
+    const pid = 'p_' + e.pointerId;
+    const cp = clientToCanvas(e.clientX, e.clientY);
+    S.activePointers.set(pid, {
+      downTime: performance.now(),
+      x: cp.x,
+      y: cp.y,
+      hasPos: true
+    });
+    handlePress(pid);
+  }, { passive: false });
+
+  window.addEventListener('pointermove', (e) => {
+    if(!S.playing || S.paused) return;
+    const pid = 'p_' + e.pointerId;
+    if(!S.activePointers.has(pid)) return;
+    const p = S.activePointers.get(pid);
+    if(p && p.hasPos){
+      const cp = clientToCanvas(e.clientX, e.clientY);
+      p.x = cp.x;
+      p.y = cp.y;
+    }
+    handleDragSwipe(pid);
+  }, { passive: true });
+
+  const release = (e) => {
+    const pid = 'p_' + e.pointerId;
+    if(S.activePointers.has(pid)){
+      S.activePointers.delete(pid);
+      handleRelease(pid);
+    }
+  };
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+
+  window.addEventListener('keydown', (e) => {
+    if(!S.playing || S.paused) return;
+    if(e.repeat) return;
+    if(e.code === 'Escape'){
+      togglePause();
+      return;
+    }
+    if(['F5','F12'].includes(e.code)) return;
+    e.preventDefault();
+    ensureAudioContext();
+    const pid = 'k_' + e.code;
+    if(!S.activePointers.has(pid)){
+      S.activePointers.set(pid, { downTime: performance.now(), hasPos: false });
+      handlePress(pid);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const pid = 'k_' + e.code;
+    if(S.activePointers.has(pid)){
+      S.activePointers.delete(pid);
+      handleRelease(pid);
+    }
+  });
+}
+
+function gradeNote(n, grade){
+  if(n.graded || n.isFake) return;
+  n.graded = true;
+
+  if(grade === 'Perfect'){
+    S.perfect++; S.scoreUnits += 100;
+    S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
+  }else if(grade === 'Good'){
+    S.good++; S.scoreUnits += 65;
+    S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
+  }else if(grade === 'Bad'){
+    S.bad++; S.scoreUnits += 30;
+    S.combo = 0;
+  }else{
+    S.miss++; S.scoreUnits += 0;
+    S.combo = 0;
+  }
+}
+
+function judgeByDelta(dtSec){
+  const abs = Math.abs(dtSec);
+  if(abs <= JUDGE.PERFECT) return 'Perfect';
+  if(abs <= JUDGE.GOOD) return 'Good';
+  if(abs <= JUDGE.BAD) return 'Bad';
+  return null;
+}
+
+function handlePress(pid){
+  if(S.autoPlay) return;
+  const pointer = S.activePointers.get(pid);
+  const time = getChartTime();
+  let best = null;
+  let bestAbs = 999;
+
+  for(const n of S.chart.allNotes){
+    if(n.graded || n.isFake) continue;
+    if(n.type === 4) continue;
+    if(!pointInNoteJudgeArea(n, pointer, time)) continue;
+    const dt = time - n.startSec;
+    const abs = Math.abs(dt);
+    if(abs > JUDGE.BAD) continue;
+    if(n.type === 2 && n.holding) continue;
+    if(abs < bestAbs){
+      bestAbs = abs;
+      best = n;
+    }
+  }
+
+  if(!best) return;
+
+  const grade = judgeByDelta(time - best.startSec);
+  if(!grade) return;
+
+  if(best.type === 2){
+    best.holding = true;
+    best.holdSource = pid;
+    playSfx('click');
+    spawnHitFx(best, time);
+  }else if(best.type === 3){
+    gradeNote(best, grade);
+    playSfx('flick');
+    spawnHitFx(best, time);
+  }else{
+    gradeNote(best, grade);
+    playSfx('click');
+    spawnHitFx(best, time);
+  }
+}
+
+function handleDragSwipe(pid){
+  if(S.autoPlay) return;
+  const pointer = S.activePointers.get(pid);
+  const time = getChartTime();
+  for(const n of S.chart.allNotes){
+    if(n.graded || n.isFake || n.type !== 4) continue;
+    if(!pointInNoteJudgeArea(n, pointer, time)) continue;
+    if(Math.abs(time - n.startSec) <= JUDGE.GOOD){
+      gradeNote(n, 'Perfect');
+      playSfx('drag');
+      spawnHitFx(n, time);
+    }
+  }
+}
+
+function handleRelease(pid){
+  for(const n of S.chart.allNotes){
+    if(n.holding && !n.graded && n.holdSource === pid){
+      n.holding = false;
+      n.holdSource = null;
+      gradeNote(n, 'Bad');
+    }
+  }
+}
+
+function spawnHitFx(n, time){
+  S.hitEffects.push({
+    note: n,
+    born: time,
+    dur: 0.42
+  });
+}
+
+function updateJudgments(time){
+  for(const n of S.chart.allNotes){
+    if(n.graded || n.isFake) continue;
+
+    if(S.autoPlay){
+      if(time >= n.startSec){
+        gradeNote(n, 'Perfect');
+        if(n.type === 2) playSfx('click');
+        else if(n.type === 3) playSfx('flick');
+        else if(n.type === 4) playSfx('drag');
+        else playSfx('click');
+        spawnHitFx(n, time);
+      }
+      continue;
+    }
+
+    if(n.type === 4){
+      if(time > n.startSec + JUDGE.GOOD){
+        gradeNote(n, 'Miss');
+      }
+      continue;
+    }
+
+    if(n.type === 2 && n.holding){
+      if(time >= n.endSec - 0.02){
+        n.holding = false;
+        n.holdSource = null;
+        gradeNote(n, 'Perfect');
+        spawnHitFx(n, time);
+      }
+      continue;
+    }
+
+    if(time > n.startSec + JUDGE.BAD){
+      if(n.holding){ n.holding = false; n.holdSource = null; }
+      gradeNote(n, 'Miss');
+    }
+  }
+
+  S.hitEffects = S.hitEffects.filter(fx => time - fx.born <= fx.dur);
+}
+
+function gameLoop(){
+  if(!S.playing) return;
+  if(S.paused){ S.raf = requestAnimationFrame(gameLoop); return; }
+
+  const time = getChartTime();
+  const states = evaluateLines(S.chart, time);
+  S.lineStates = states;
+
+  updateJudgments(time);
+  renderGame(time, states);
+  updateHUD();
+
+  if(time > S.songEnd + 2){
+    endGame(); return;
+  }
+  S.raf = requestAnimationFrame(gameLoop);
+}
+
+function getNoteScreenPos(n, st, time){
+  const cx = CANVAS_W/2, cy = CANVAS_H/2;
+  const sx = CANVAS_W / 1350, sy = CANVAS_H / 900;
+  const basePps = BASE_PPS;
+
+  const noteFloor = getFloorPos(S.chart, n.lineIndex, n.startSec);
+  const curFloor = getFloorPos(S.chart, n.lineIndex, time);
+  let dist = (noteFloor - curFloor) * basePps * (n.speed || 1);
+
+  if(n.type === 2 && n.holding && time > n.startSec){
+    dist = 0;
+  }
+
+  const rad = st.rot * Math.PI / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+
+  const aboveSign = (n.above === 2 || n.above === 0 || n.above === -1 || n.above === false) ? -1 : 1;
+  let rawX = n.positionX;
+  let localX = Math.abs(rawX) <= 1.5 ? rawX * 675 : rawX;
+  if(S.mirror) localX = -localX;
+
+  const localYMathUp = aboveSign * dist + n.yOffset;
+  const dx = localX * cos + localYMathUp * sin;
+  const dy = localX * sin - localYMathUp * cos;
+
+  return {
+    px: cx + st.x * sx + dx * sx,
+    py: cy - st.y * sy + dy * sy,
+    rad, dist, aboveSign, localX, localYMathUp
+  };
+}
+
+function getNoteImage(n){
+  const baseKey = n.type === 1 ? 'click'
+                : n.type === 2 ? 'hold'
+                : n.type === 3 ? 'flick'
+                : 'drag';
+  const mhKey = baseKey + '_mh';
+  if(n.isMulti && ASSETS[mhKey]){
+    return { img: ASSETS[mhKey], key: mhKey };
+  }
+  return { img: ASSETS[baseKey], key: baseKey };
+}
+
+function drawProportionalNote(img, key, n, sy){
+  const pxScale = getNotePxScale(sy, n.size);
+  const natW = img.naturalWidth || img.width || 1089;
+  const natH = img.naturalHeight || img.height || 160;
+  const drawW = natW * pxScale;
+  const drawH = natH * pxScale;
+  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+  return { drawW, drawH };
+}
+
+function drawHold(img, key, n, sy, headDist, tailDist, aboveSign){
+  const pxScale = getNotePxScale(sy, n.size);
+  const atlas = key.includes('_mh') ? ASSET_META.holdAtlasMH : ASSET_META.holdAtlas;
+  const tailSrcH = Math.max(0, (atlas && atlas[0]) || 50);
+  const headSrcH = Math.max(0, (atlas && atlas[1]) || 50);
+  const natW = img.naturalWidth || img.width || 989;
+  const natH = img.naturalHeight || img.height || 160;
+  const tailH = tailSrcH * pxScale;
+  const headH = headSrcH * pxScale;
+  const midSrcH = Math.max(0, natH - tailSrcH - headSrcH);
+  const drawW = natW * pxScale;
+
+  const dyTail = -aboveSign * (tailDist - headDist);
+
+  if(headSrcH > 0){
+    const headSrcY = Math.max(0, natH - headSrcH);
+    ctx.drawImage(img, 0, headSrcY, natW, headSrcH, -drawW / 2, -headH / 2, drawW, headH);
+  }
+
+  if(Math.abs(dyTail) < 1) return;
+
+  if(tailSrcH > 0){
+    ctx.drawImage(img, 0, 0, natW, tailSrcH, -drawW / 2, dyTail - tailH / 2, drawW, tailH);
+  }
+
+  const dir = Math.sign(dyTail) || -1;
+  const hConn = dir * headH / 2;
+  const tConn = dyTail - dir * tailH / 2;
+  const top = Math.min(hConn, tConn);
+  const bottom = Math.max(hConn, tConn);
+  const midDrawH = bottom - top;
+
+  if(midDrawH > 1 && midSrcH > 0){
+    if(dyTail < 0){
+      ctx.drawImage(img, 0, tailSrcH, natW, midSrcH, -drawW / 2, top, drawW, midDrawH);
+    }else{
+      ctx.save();
+      ctx.translate(0, bottom);
+      ctx.scale(1, -1);
+      ctx.drawImage(img, 0, tailSrcH, natW, midSrcH, -drawW / 2, 0, drawW, midDrawH);
+      ctx.restore();
+    }
+  }
+}
+
+function renderGame(time, states){
+  ctx.clearRect(0,0,CANVAS_W,CANVAS_H);
+  ctx.fillStyle = '#0a0a0c';
+  ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+
+  const cx = CANVAS_W/2, cy = CANVAS_H/2;
+  const sx = CANVAS_W / 1350, sy = CANVAS_H / 900;
+  const basePps = BASE_PPS;
+
+  for(let i=0;i<states.length;i++){
+    const st = states[i];
+    if(!st || st.alpha <= 0.01) continue;
+    const len = DEFAULT_LINE_LENGTH * sx;
+    const rad = st.rot * Math.PI / 180;
+    ctx.save();
+    ctx.translate(cx + st.x * sx, cy - st.y * sy);
+    ctx.rotate(rad);
+    ctx.strokeStyle = `rgba(255,255,255,${0.75 * st.alpha})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-len/2, 0);
+    ctx.lineTo(len/2, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const drawNotes = [];
+  for(const n of S.chart.allNotes){
+    if(n.graded || n.isFake) continue;
+    const st = states[n.lineIndex];
+    if(!st) continue;
+
+    const noteFloor = getFloorPos(S.chart, n.lineIndex, n.startSec);
+    const curFloor = getFloorPos(S.chart, n.lineIndex, time);
+    const dist = (noteFloor - curFloor) * basePps * (n.speed || 1);
+
+    if(dist < -1200 || dist > 1800) continue;
+    drawNotes.push({ n, st, dist });
+  }
+  drawNotes.sort((a,b) => a.st.alpha - b.st.alpha);
+
+  for(const {n, st} of drawNotes){
+    const pos = getNoteScreenPos(n, st, time);
+    if(!Number.isFinite(pos.px) || !Number.isFinite(pos.py)) continue;
+
+    const noteAlpha = Math.max(0, Math.min(1, (n.alpha ?? 255) / 255));
+
+    ctx.save();
+    ctx.translate(pos.px, pos.py);
+    ctx.rotate(pos.rad);
+    ctx.globalAlpha = noteAlpha;
+
+    const { img, key } = getNoteImage(n);
+
+    if(n.type === 2 && img){
+      const curFloor = getFloorPos(S.chart, n.lineIndex, time);
+      const endFloor = getFloorPos(S.chart, n.lineIndex, n.endSec);
+      const headDist = (n.holding && time > n.startSec) ? 0 : pos.dist;
+      const tailDist = (endFloor - curFloor) * BASE_PPS * (n.speed || 1);
+      drawHold(img, key, n, sy, headDist, tailDist, pos.aboveSign);
+    }else if(img){
+      drawProportionalNote(img, key, n, sy);
+    }else{
+      const pxScale = getNotePxScale(sy, n.size);
+      const drawW = 989 * pxScale;
+      const drawH = 60 * pxScale;
+      let fill = '#3498db';
+      if(n.type === 2) fill = '#2ecc71';
+      else if(n.type === 3) fill = '#e74c3c';
+      else if(n.type === 4) fill = '#9b59b6';
+
+      if(n.type === 2){
+        const curFloor = getFloorPos(S.chart, n.lineIndex, time);
+        const endFloor = getFloorPos(S.chart, n.lineIndex, n.endSec);
+        const headDist = (n.holding && time > n.startSec) ? 0 : pos.dist;
+        const tailDist = (endFloor - curFloor) * BASE_PPS * (n.speed || 1);
+        const dyTail = -pos.aboveSign * (tailDist - headDist);
+        ctx.fillStyle = 'rgba(46,204,113,.35)';
+        ctx.fillRect(-drawW * 0.25, Math.min(0, dyTail), drawW * 0.5, Math.abs(dyTail));
+      }
+
+      ctx.fillStyle = fill;
+      ctx.shadowColor = fill;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(-drawW/2, -drawH/2, drawW, drawH, 4);
+      else ctx.rect(-drawW/2, -drawH/2, drawW, drawH);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  for(const fx of S.hitEffects){
+    const n = fx.note;
+    const st = states[n.lineIndex];
+    if(!st) continue;
+    const pos = getNoteScreenPos(n, st, fx.born);
+    const p = Math.max(0, Math.min(1, (time - fx.born) / fx.dur));
+    const frameIdx = Math.min(HIT_FX_COLS * HIT_FX_ROWS - 1, Math.floor(p * HIT_FX_COLS * HIT_FX_ROWS));
+    const col = frameIdx % HIT_FX_COLS;
+    const row = Math.floor(frameIdx / HIT_FX_COLS);
+
+    const sheet = HIT_FX_TINTED || ASSETS.hit_fx;
+    ctx.save();
+    ctx.translate(pos.px, pos.py);
+    ctx.rotate(pos.rad);
+    ctx.globalAlpha = 1 - p * 0.75;
+    ctx.globalCompositeOperation = 'lighter';
+
+    if(sheet){
+      const fw = sheet.width / HIT_FX_COLS;
+      const fh = sheet.height / HIT_FX_ROWS;
+      const drawSize = fw;
+      ctx.drawImage(
+        sheet,
+        col * fw, row * fh, fw, fh,
+        -drawSize/2, -drawSize/2, drawSize, drawSize
+      );
+    }else{
+      const size = 120 * (0.7 + p * 0.8) * sx;
+      ctx.strokeStyle = `rgba(255,223,107,${1-p})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function computeScoreInfo(){
+  const total = S.totalNotes || 1;
+  const acc = Math.min(100, (S.scoreUnits / (total * 100)) * 100);
+  const score = Math.round(acc / 100 * 1000000);
+  return { acc, score };
+}
+
+function updateHUD(){
+  const { score } = computeScoreInfo();
+  document.getElementById('hud-score').textContent = String(score).padStart(7,'0');
+  const comboEl = document.getElementById('hud-combo');
+  const comboLabelEl = document.querySelector('.hud-combo-label');
+  if(S.combo >= 3){
+    comboEl.textContent = String(S.combo);
+    comboLabelEl.style.opacity = '1';
+  }else{
+    comboEl.textContent = '';
+    comboLabelEl.style.opacity = '0';
+  }
+}
+
+function endGame(){
+  S.playing = false;
+  if(S.raf) cancelAnimationFrame(S.raf);
+  if(S.audio) S.audio.pause();
+
+  const { acc, score } = computeScoreInfo();
+  const constant = S.current.diffs[S.diff].constant || DEFAULT_CONST[S.diff] || 5;
+  const noBadMiss = (S.bad === 0 && S.miss === 0);
+  const rankKey = calcRankKey(score, noBadMiss);
+
+  if(!S.autoPlay){
+    const key = `${S.current.id}_${S.diff}`;
+    let rec = S.records[key];
+    if(!rec){
+      rec = {
+        acc: 0,
+        rks: 0,
+        constant,
+        name: S.current.name,
+        diff: S.diff,
+        score: 0,
+        rank: 'F'
+      };
+    }
+
+    if(rec.score == null){
+      rec.score = Math.round((rec.acc || 0) * 10000);
+    }
+    if(!rec.rank){
+      rec.rank = calcRankKey(rec.score, false);
+    }
+
+    // 分开更新：分数取最大
+    if(score > (rec.score || 0)){
+      rec.score = score;
+    }
+
+    // 分开更新：ACC 取最大
+    if(acc > (rec.acc || 0)){
+      rec.acc = acc;
+    }
+
+    // 分开更新：评级
+    if(shouldUpdateRank(rec.rank || 'F', rankKey)){
+      rec.rank = rankKey;
+    }
+
+    rec.constant = constant;
+    rec.name = S.current.name;
+    rec.diff = S.diff;
+    rec.rks = calcSongRks(rec.acc || 0, rec.constant);
+
+    S.records[key] = rec;
+    localStorage.setItem('pgr_records', JSON.stringify(S.records));
+
+    updateRKSDisplay();
+    updateBestInfo();
+  }
+
+  document.getElementById('result-rank').textContent = rankDisplay(rankKey);
+  document.getElementById('result-rank').style.color = rankColor(rankKey);
+  document.getElementById('result-rank').style.opacity = (rankKey === 'F') ? '0.65' : '1';
+  document.getElementById('result-score').textContent = score;
+  document.getElementById('result-acc').textContent = acc.toFixed(2) + '%';
+  document.getElementById('result-combo').textContent = S.maxCombo;
+  document.getElementById('r-perfect').textContent = S.perfect;
+  document.getElementById('r-good').textContent = S.good;
+  document.getElementById('r-bad').textContent = S.bad;
+  document.getElementById('r-miss').textContent = S.miss;
+  document.getElementById('result-modal').style.display = 'flex';
+}
+
+function togglePause(force){
+  if(!S.playing) return;
+  const next = force !== undefined ? force : !S.paused;
+  if(next === S.paused) return;
+  S.paused = next;
+
+  if(S.paused){
+    S.pauseChartTime = getChartTime();
+    S.pausedAt = performance.now();
+    if(S.audio) S.audio.pause();
+    document.getElementById('pause-overlay').style.display = 'flex';
+  }else{
+    const elapsed = performance.now() - S.pausedAt;
+    S.t0 += elapsed;
+    if(S.audio){
+      const target = S.pauseChartTime
+        - (S.chart.offsetMs || 0) / 1000
+        - (S.userOffsetMs || 0) / 1000;
+      S.audio.currentTime = Math.max(0, target);
+      S.audio.play().catch(()=>{});
+    }
+    document.getElementById('pause-overlay').style.display = 'none';
+  }
+}
+
+/* ============================================================
+   8. RKS
+   ============================================================ */
+function calcSongRks(acc, constant){
+  if(acc < 70) return 0;
+  return Math.min(constant, constant * Math.pow((acc - 55) / 45, 2));
+}
+
+function updateRKSDisplay(){
+  const recs = Object.values(S.records).sort((a,b) => b.rks - a.rks);
+  const best27 = recs.slice(0, 27);
+  const phi3 = recs.filter(r => r.acc >= 100)
+                   .sort((a,b) => b.constant - a.constant)
+                   .slice(0, 3);
+  const map = new Map();
+  [...best27, ...phi3].forEach(r => map.set(r.name + r.diff, r));
+  const total = Array.from(map.values()).reduce((s,r)=>s+r.rks, 0);
+  const rks = total / 30;
+  document.getElementById('rks-value').textContent = rks.toFixed(2);
+}
+
+/* ============================================================
+   9. PEZ 导入
+   ============================================================ */
+document.getElementById('btn-import').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.pez';
+  inp.multiple = true;
+  inp.onchange = async () => {
+    ensureAudioContext();
+    for(const f of inp.files){
+      await importPez(f);
+    }
+  };
+  inp.click();
+};
+
+function parseInfo(text){
+  const meta = {};
+  text.split(/\r?\n/).forEach(line => {
+    const m = line.match(/^\s*([^:：]+)\s*[:：]\s*(.*)$/);
+    if(m) meta[m[1].trim().toLowerCase()] = m[2].trim();
+  });
+  return meta;
+}
+
+function parseLevelString(str){
+  if(!str) return { code: null, level: null };
+  let code = null;
+  const cm = String(str).match(/\b(EZ|HD|IN|AT|SP|LGC|LEGACY)\b/i);
+  if(cm){
+    const c = cm[1].toUpperCase();
+    code = (c === 'LGC' || c === 'LEGACY') ? 'AT' : c;
+  }
+  const nm = String(str).match(/([0-9]+(?:\.[0-9]+)?)/);
+  const level = nm ? parseFloat(nm[1]) : null;
+  return { code, level: isNaN(level) ? null : level };
+}
+
+function parsePreviewInfo(meta, rpeMeta){
+  let start = 0, end = 15;
+
+  const tryParseCombined = (raw) => {
+    if(!raw) return false;
+    const m = String(raw).match(/([0-9]+(?:\.[0-9]+)?)\s*[-~,]\s*([0-9]+(?:\.[0-9]+)?)/);
+    if(m){
+      const s = parseFloat(m[1]);
+      const e = parseFloat(m[2]);
+      if(Number.isFinite(s) && Number.isFinite(e) && e > s){
+        start = s; end = e; return true;
+      }
+    }
+    return false;
+  };
+
+  tryParseCombined(meta.preview);
+  tryParseCombined(meta.previewtime);
+  tryParseCombined(meta.preview_time);
+  if(rpeMeta) {
+    tryParseCombined(rpeMeta.preview);
+    tryParseCombined(rpeMeta.previewTime);
+  }
+
+  const getNum = (obj, keys) => {
+    if(!obj) return null;
+    for(const k of keys){
+      if(obj[k] !== undefined){
+        const v = parseFloat(obj[k]);
+        if(Number.isFinite(v)) return v;
+      }
+    }
+    return null;
+  };
+
+  const ps = getNum(meta, ['previewstart','preview_start']) ?? getNum(rpeMeta, ['previewStart','preview_start']);
+  const pe = getNum(meta, ['previewend','preview_end']) ?? getNum(rpeMeta, ['previewEnd','preview_end']);
+  const pl = getNum(meta, ['previewlength','preview_length']) ?? getNum(rpeMeta, ['previewLength','preview_length']);
+
+  if(ps !== null && ps >= 0) start = ps;
+  if(pe !== null && pe > start) end = pe;
+  else if(pl !== null && pl > 0) end = start + pl;
+
+  if(!Number.isFinite(start) || start < 0) start = 0;
+  if(!Number.isFinite(end) || end <= start) end = start + 15;
+  return { previewStart: start, previewEnd: end };
+}
+
+function findZipFile(names, wanted){
+  if(!wanted) return null;
+  const w = wanted.trim().replace(/^\/+/, '').toLowerCase();
+  let hit = names.find(n => n.toLowerCase() === w);
+  if(hit) return hit;
+  hit = names.find(n => n.split('/').pop().toLowerCase() === w);
+  if(hit) return hit;
+  const wNoExt = w.replace(/\.[^.]+$/, '');
+  hit = names.find(n => {
+    const bn = n.split('/').pop().toLowerCase();
+    return bn.replace(/\.[^.]+$/, '') === wNoExt;
+  });
+  return hit || null;
+}
+
+function mergeSong(song){
+  const existing = S.songs.find(
+    s => s.name.trim().toLowerCase() === song.name.trim().toLowerCase()
+  );
+  if(existing){
+    existing.diffs = { ...existing.diffs, ...song.diffs };
+    if(!existing.audioUrl && song.audioUrl) existing.audioUrl = song.audioUrl;
+    if(!existing.coverUrl && song.coverUrl) existing.coverUrl = song.coverUrl;
+    if(!existing.composer && song.composer) existing.composer = song.composer;
+    if(song.previewStart !== undefined) existing.previewStart = song.previewStart;
+    if(song.previewEnd !== undefined) existing.previewEnd = song.previewEnd;
+    return existing;
+  }
+  S.songs.push(song);
+  return song;
+}
+
+async function importPez(file, silentSelect){
+  if(!window.JSZip){ toast('JSZip 未加载'); return false; }
+  try{
+    const zip = await JSZip.loadAsync(file);
+    const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+
+    const infoName = names.find(n => /(^|\/)info\.txt$/i.test(n));
+    const infoText = infoName ? await zip.files[infoName].async('string') : '';
+    const meta = parseInfo(infoText);
+    const lvInfo = parseLevelString(meta.level || '');
+
+    let jsonNames = [];
+    const chartFile = findZipFile(names, meta.chart);
+    if(chartFile && /\.json$/i.test(chartFile)){
+      jsonNames.push(chartFile);
+    }else{
+      const allJson = names.filter(n => /\.json$/i.test(n));
+      if(allJson.length === 1) jsonNames = allJson;
+      else jsonNames = allJson.filter(n => /(EZ|HD|IN|AT|SP)/i.test(n));
+      if(!jsonNames.length && allJson.length) jsonNames = allJson;
+    }
+
+    if(!jsonNames.length){
+      if(!silentSelect) toast('PEZ 中未找到谱面 JSON');
+      return false;
+    }
+
+    const diffs = {};
+    let firstRpeMeta = null;
+    for(const jn of jsonNames){
+      const text = await zip.files[jn].async('string');
+      let json;
+      try{ json = JSON.parse(text); }
+      catch(e){ continue; }
+      if(!json.judgeLineList) continue;
+      if(!firstRpeMeta) firstRpeMeta = json.META || {};
+
+      let parsed;
+      try{ parsed = parseRPE(json); }
+      catch(e){ console.warn('RPE parse failed:', jn, e); continue; }
+
+      let code = lvInfo.code;
+      if(jsonNames.length > 1){
+        const fm = jn.match(/(EZ|HD|IN|AT|SP)/i);
+        if(fm) code = fm[1].toUpperCase();
+      }
+      if(!code) code = 'IN';
+
+      let level = lvInfo.level;
+      if(level == null && json.META && json.META.level != null){
+        const mlv = parseLevelString(String(json.META.level));
+        if(mlv.level != null) level = mlv.level;
+        if(!code && mlv.code) code = mlv.code;
+      }
+      if(level == null || isNaN(level)) level = DEFAULT_CONST[code] ?? 1;
+
+      diffs[code] = { level, constant: level, chart: parsed };
+    }
+
+    if(!Object.keys(diffs).length){
+      if(!silentSelect) toast('JSON 不是有效的 RPE 谱面');
+      return false;
+    }
+
+    const audioName = findZipFile(names, meta.song)
+      || names.find(n => /\.(mp3|ogg|wav)$/i.test(n));
+    const coverName = findZipFile(names, meta.picture)
+      || names.find(n => /\.(png|jpg|jpeg|webp)$/i.test(n));
+
+    const audioBlob = audioName ? await zip.files[audioName].async('blob') : null;
+    const coverBlob = coverName ? await zip.files[coverName].async('blob') : null;
+
+    const preview = parsePreviewInfo(meta, firstRpeMeta);
+
+    const song = {
+      id: 'song_' + encodeURIComponent((meta.name || file.name || 'untitled').toLowerCase()),
+      name: meta.name || firstRpeMeta?.name || (file.name ? file.name.replace(/\.pez$/i, '') : 'Untitled'),
+      composer: meta.composer || firstRpeMeta?.composer || '',
+      charter: meta.charter || firstRpeMeta?.charter || '',
+      previewStart: preview.previewStart,
+      previewEnd: preview.previewEnd,
+      audioUrl: audioBlob ? URL.createObjectURL(audioBlob) : null,
+      coverUrl: coverBlob ? URL.createObjectURL(coverBlob) : null,
+      diffs
+    };
+
+    const merged = mergeSong(song);
+
+    if(!silentSelect){
+      renderSongList();
+      const avail = DIFF_ORDER.filter(d => merged.diffs[d]);
+      S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
+      selectSong(merged, false);
+      toast(`已导入/合并: ${merged.name}`);
+    }else{
+      renderSongList();
+    }
+    return true;
+  }catch(e){
+    console.error(e);
+    if(!silentSelect) toast('PEZ 导入失败: ' + e.message);
+    return false;
+  }
+}
+
+async function discoverChartUrls(){
+  const urls = new Set();
+  if(location.protocol !== 'file:'){
+    try{
+      const r = await fetch('./charts/index.json');
+      if(r.ok){
+        const arr = await r.json();
+        if(Array.isArray(arr)){
+          arr.forEach(n => {
+            if(String(n).toLowerCase().endsWith('.pez')){
+              urls.add('./charts/' + encodeURIComponent(n));
+            }
+          });
+        }
+      }
+    }catch(e){}
+
+    if(urls.size === 0 && location.hostname.endsWith('github.io')){
+      try{
+        const user = location.hostname.split('.')[0];
+        const pathParts = location.pathname.split('/').filter(Boolean);
+        const repo = pathParts.length ? pathParts[0] : `${user}.github.io`;
+        const api = `https://api.github.com/repos/${user}/${repo}/contents/charts`;
+        const r = await fetch(api);
+        if(r.ok){
+          const files = await r.json();
+          if(Array.isArray(files)){
+            files.filter(f => f.name.toLowerCase().endsWith('.pez'))
+                 .forEach(f => urls.add('./charts/' + encodeURIComponent(f.name)));
+          }
+        }
+      }catch(e){}
+    }
+  }
+
+  if(urls.size === 0){
+    urls.add('./charts/default.pez');
+  }
+  return Array.from(urls);
+}
+
+async function loadAllCharts(){
+  if(location.protocol === 'file:'){
+    toast('本地 file:// 请直接点「导入谱面」选择 .pez');
+    return;
+  }
+  const urls = await discoverChartUrls();
+  let okCount = 0;
+  for(const url of urls){
+    try{
+      const resp = await fetch(url);
+      if(!resp.ok) continue;
+      const blob = await resp.blob();
+      const fname = decodeURIComponent(url.split('/').pop());
+      const file = new File([blob], fname, { type: 'application/zip' });
+      const ok = await importPez(file, true);
+      if(ok) okCount++;
+    }catch(e){}
+  }
+  if(okCount > 0){
+    renderSongList();
+    if(S.songs.length){
+      const first = S.songs[0];
+      const avail = DIFF_ORDER.filter(d => first.diffs[d]);
+      S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
+      selectSong(first, false);
+    }
+    toast(`已加载/合并 ${okCount} 个谱面`);
+  }
+}
+
+/* ============================================================
+   10. 事件绑定与初始化
+   ============================================================ */
+const settingsModal = document.getElementById('settings-modal');
+const noteScaleRange = document.getElementById('note-scale-range');
+const noteScaleLabel = document.getElementById('note-scale-label');
+const offsetRange = document.getElementById('offset-range');
+const offsetLabel = document.getElementById('offset-label');
+
+function refreshSettingsUI(){
+  noteScaleRange.value = String(S.noteScale);
+  noteScaleLabel.textContent = Math.round(S.noteScale * 100) + '%';
+
+  offsetRange.value = String(S.userOffsetMs);
+  const sign = S.userOffsetMs > 0 ? '+' : '';
+  offsetLabel.textContent = sign + S.userOffsetMs + ' ms';
+}
+
+document.getElementById('btn-settings').onclick = () => {
+  refreshSettingsUI();
+  settingsModal.style.display = 'flex';
+};
+
+document.getElementById('settings-close').onclick = () => {
+  settingsModal.style.display = 'none';
+};
+
+noteScaleRange.oninput = () => {
+  S.noteScale = Number(noteScaleRange.value);
+  localStorage.setItem('pgr_note_scale', String(S.noteScale));
+  refreshSettingsUI();
+};
+
+offsetRange.oninput = () => {
+  S.userOffsetMs = Number(offsetRange.value);
+  localStorage.setItem('pgr_offset_ms', String(S.userOffsetMs));
+  refreshSettingsUI();
+};
+
+document.getElementById('diff-strip').onclick = e => {
+  const cell = e.target.closest('.cell');
+  if(cell) changeDiff(cell.dataset.diff);
+};
+
+document.getElementById('mirror-tag').onclick = function(){
+  S.mirror = !S.mirror;
+  this.classList.toggle('on', S.mirror);
+};
+
+document.getElementById('btn-random').onclick = () => {
+  ensureAudioContext();
+  if(!S.songs.length){ toast('暂无曲目'); return; }
+  const song = S.songs[Math.floor(Math.random()*S.songs.length)];
+  selectSong(song, false);
+};
+
+document.getElementById('start-btn').onclick = () => startGame();
+document.getElementById('pause-btn').onclick = () => togglePause();
+document.getElementById('resume-btn').onclick = () => togglePause(false);
+document.getElementById('restart-btn').onclick = () => {
+  togglePause(false);
+  startGame();
+};
+document.getElementById('auto-btn').onclick = function(){
+  S.autoPlay = !S.autoPlay;
+  this.textContent = 'Auto: ' + (S.autoPlay ? '开' : '关');
+};
+document.getElementById('quit-btn').onclick = () => {
+  S.paused = false;
+  S.playing = false;
+  if(S.raf) cancelAnimationFrame(S.raf);
+  if(S.audio) S.audio.pause();
+  document.getElementById('pause-overlay').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('select-screen').style.display = 'flex';
+  updateBestInfo();
+  if(S.current) startPreview(S.current);
+};
+
+document.getElementById('result-back').onclick = () => {
+  document.getElementById('result-modal').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('select-screen').style.display = 'flex';
+  S.playing = false;
+  if(S.raf) cancelAnimationFrame(S.raf);
+  if(S.audio) S.audio.pause();
+  updateBestInfo();
+  if(S.current) startPreview(S.current);
+};
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+window.addEventListener('pointerdown', () => {
+  ensureAudioContext();
+  if(!S.playing && S.current && previewAudio && previewAudio.paused){
+    previewAudio.play().catch(()=>{});
+  }
+}, { passive: true });
+
+window.addEventListener('resize', () => {
+  updateListPadding();
+  if(S.current) centerRowInList(S.current);
+});
+
+async function init(){
+  renderSongList();
+  updateListPadding();
+  document.getElementById('diff-area').style.display = 'none';
+  document.getElementById('start-btn').disabled = true;
+  document.getElementById('jacket-frame').style.backgroundImage = 'none';
+  updateRKSDisplay();
+  updateBestInfo();
+  refreshSettingsUI();
+
+  await loadDefaultResources();
+  await loadAllCharts();
+}
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
