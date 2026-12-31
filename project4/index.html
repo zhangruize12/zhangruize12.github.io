@@ -754,7 +754,7 @@ let previewAudio = null;
 let previewSongId = null;
 let previewTimer = null;
 
-const JUDGE = { PERFECT: 0.080, GOOD: 0.120, BAD: 0.150 };
+const JUDGE = { PERFECT: 0.080, GOOD: 0.160, BAD: 0.180 };
 const FIXED_HIT_HALF_H = 160;
 const DIFF_COLOR = { EZ:'#2ecc71', HD:'#3498db', IN:'#e74c3c', AT:'#808080', SP:'#f1c40f' };
 const DIFF_ORDER = ['EZ','HD','IN','AT','SP'];
@@ -1090,7 +1090,6 @@ function getNotePxScale(sy, size){
 
 function pointInNoteJudgeArea(n, pointer, time){
   if(!pointer || !pointer.hasPos) return true;
-
   const st = S.lineStates[n.lineIndex];
   if(!st) return false;
 
@@ -1100,11 +1099,11 @@ function pointInNoteJudgeArea(n, pointer, time){
   const sy = CANVAS_H / 900;
   const baseScale = getBaseNotePxScale(sy);
   const nonMhWidth = 989 * baseScale;
-  const halfW = nonMhWidth * 0.5 * 0.5;
+  // 水平判定范围：100% 宽度
+  const halfW = nonMhWidth * 0.5;
 
   const dx = Math.abs(pt.localX - notePos.localX);
   const dy = Math.abs(pt.localYMathUp - notePos.localYMathUp);
-
   return dx <= halfW && dy <= FIXED_HIT_HALF_H;
 }
 
@@ -1649,23 +1648,26 @@ function handlePress(pid){
   const pointer = S.activePointers.get(pid);
   const time = getChartTime();
 
-  // 优先级权重：数值越大优先级越高
-  const PRIORITY = { 2: 5, 3: 4, 1: 3, 4: 1 }; // Hold > Flick > Tap > Drag
+  // 判定优先级：Hold > Flick > Tap > Drag
+  const PRIORITY = { 2: 4, 3: 3, 1: 2, 4: 1 };
 
   let best = null;
   let bestScore = -Infinity;
 
   for(const n of S.chart.allNotes){
     if(n.graded || n.isFake) continue;
-    if(n.type === 4 || n.type === 3) continue; // Drag/Flick 不在 down 时判
+    if(n.type === 3) continue; // Flick 不在按下时判，留到滑动时判
     if(!pointInNoteJudgeArea(n, pointer, time)) continue;
 
     const dt = time - n.startSec;
+
+    // 【关键修改】Drag 不能提前判定
+    if(n.type === 4 && time < n.startSec) continue;
+
     const abs = Math.abs(dt);
     if(abs > JUDGE.BAD) continue;
     if(n.type === 2 && n.holding) continue;
 
-    // 综合评分：优先级权重高者优先，同优先级取时间差更小者
     const priority = PRIORITY[n.type] || 0;
     const score = priority * 1000 - abs * 1000;
     if(score > bestScore){
@@ -1684,6 +1686,11 @@ function handlePress(pid){
     best.holdSource = pid;
     playSfx('click');
     spawnHitFx(best, time, grade);
+  }else if(best.type === 4){
+    // Drag：不需要滑动，按下即判，但只能 time >= startSec
+    gradeNote(best, 'Perfect');
+    playSfx('drag');
+    spawnHitFx(best, time, 'Perfect');
   }else{
     gradeNote(best, grade);
     playSfx('click');
@@ -1697,40 +1704,50 @@ function handleDragSwipe(pid){
   if(!pointer || !pointer.hasPos) return;
   const time = getChartTime();
 
-  // Drag：在判定窗口内触碰到即命中
   for(const n of S.chart.allNotes){
-    if(n.graded || n.isFake || n.type !== 4) continue;
-    if(!pointInNoteJudgeArea(n, pointer, time)) continue;
-    if(Math.abs(time - n.startSec) <= JUDGE.GOOD){
-      gradeNote(n, 'Perfect');
-      playSfx('drag');
-      spawnHitFx(n, time, 'Perfect');
-    }
-  }
+    if(n.graded || n.isFake) continue;
 
-  // Flick：滑动时判定，使用起划点/轨迹
-  for(const n of S.chart.allNotes){
-    if(n.graded || n.isFake || n.type !== 3) continue;
-    const dt = time - n.startSec;
-    if(Math.abs(dt) > JUDGE.GOOD) continue;
-
-    // 优先用起划点判断
-    const downPos = pointer.downPos;
-    let hit = false;
-    if(downPos){
-      hit = pointInNoteJudgeArea(n, { ...pointer, x: downPos.x, y: downPos.y, hasPos: true }, time);
-    }
-    // 起划点未命中时，用当前滑动位置再判一次（轨迹判定）
-    if(!hit){
-      hit = pointInNoteJudgeArea(n, pointer, time);
-    }
-    if(hit){
-      const grade = judgeByDelta(dt);
-      if(grade){
-        gradeNote(n, grade);
-        playSfx('flick');
+    // Drag：滑动经过也可命中，但不能提前
+    if(n.type === 4){
+      if(time < n.startSec) continue; // 【关键修改】Drag 不能提前判定
+      if(!pointInNoteJudgeArea(n, pointer, time)) continue;
+      if(Math.abs(time - n.startSec) <= JUDGE.PERFECT){
+        gradeNote(n, 'Perfect');
+        playSfx('drag');
         spawnHitFx(n, time, 'Perfect');
       }
+      continue;
+    }
+
+    // Flick：滑动判定，但不能提前
+    if(n.type === 3){
+      if(time < n.startSec) continue; // 【关键修改】Flick 不能提前判定
+      const dt = time - n.startSec;
+      if(Math.abs(dt) > JUDGE.GOOD) continue;
+
+      const downPos = pointer.downPos;
+      let hit = false;
+
+      // 优先用起划点判断
+      if(downPos){
+        hit = pointInNoteJudgeArea(
+          n,
+          { ...pointer, x: downPos.x, y: downPos.y, hasPos: true },
+          time
+        );
+      }
+      // 起划点未命中，再用当前位置判一次
+      if(!hit){
+        hit = pointInNoteJudgeArea(n, pointer, time);
+      }
+
+      if(hit){
+        const grade = judgeByDelta(dt) || 'Perfect';
+        gradeNote(n, grade);
+        playSfx('flick');
+        spawnHitFx(n, time, grade);
+      }
+      continue;
     }
   }
 }
