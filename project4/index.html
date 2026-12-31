@@ -273,7 +273,10 @@
       延迟调整：<span id="offset-label"></span>
     </div>
     <input id="offset-range" type="range" min="-200" max="200" step="1" style="width:100%;">
-
+    <div style="font-size:13px;color:#bbb;margin:16px 0 4px;display:flex;align-items:center;justify-content:space-between;">
+    <span>背景曲绘虚化</span>
+    <input id="bg-cover-toggle" type="checkbox" style="width:18px;height:18px;">
+    </div>
     <button class="btn btn-primary" id="settings-close" style="margin-top:18px;">关闭</button>
   </div>
 </div>
@@ -393,6 +396,35 @@ const ASSET_ASPECT = {};
 
 let audioCtx = null;
 const SFX_BUFFERS = { click: null, drag: null, flick: null };
+const SFX_HTML_POOLS = { click: [], drag: [], flick: [] };
+
+function setupHtmlAudioPool(key, url){
+  try{
+    for(let i=0;i<4;i++){
+      const a = new Audio(url);
+      a.preload = 'auto';
+      a.volume = 0.8;
+      a.playsInline = true;
+      a.setAttribute('playsinline', '');
+      a.setAttribute('webkit-playsinline', '');
+      SFX_HTML_POOLS[key].push(a);
+    }
+  }catch(e){}
+}
+
+function playHtmlSfx(key){
+  const pool = SFX_HTML_POOLS[key] || SFX_HTML_POOLS.click;
+  if(!pool || !pool.length) return false;
+  try{
+    const a = pool[Math.floor(Math.random() * pool.length)];
+    a.currentTime = 0;
+    const p = a.play();
+    if(p && p.catch) p.catch(()=>{});
+    return true;
+  }catch(e){
+    return false;
+  }
+}
 let HIT_FX_TINTED = null;
 const HIT_FX_COLS = 5, HIT_FX_ROWS = 6;
 
@@ -563,61 +595,93 @@ async function loadAudioBufferFromUrl(key, url){
   try{
     const resp = await fetch(url);
     if(!resp.ok) return false;
+
+    // 无论 decode 是否成功，都建立 HTMLAudio 兜底池
+    setupHtmlAudioPool(key, url);
+
     const buf = await resp.arrayBuffer();
     const ctxA = ensureAudioContext();
-    if(!ctxA) return false;
-    const decoded = await ctxA.decodeAudioData(buf.slice(0));
-    SFX_BUFFERS[key] = decoded;
+    if(ctxA){
+      try{
+        const decoded = await ctxA.decodeAudioData(buf.slice(0));
+        SFX_BUFFERS[key] = decoded;
+      }catch(e){
+        console.warn('decode failed, use HTMLAudio fallback:', key, url);
+      }
+    }
     return true;
   }catch(e){
-    console.warn('load sfx failed:', key, url, e);
+    console.warn('load sfx url failed:', key, url, e);
     return false;
   }
 }
 
 async function loadAudioBufferFromBlob(key, blob){
   try{
+    const url = URL.createObjectURL(blob);
+    setupHtmlAudioPool(key, url);
+
     const ctxA = ensureAudioContext();
-    if(!ctxA) return false;
-    const buf = await blob.arrayBuffer();
-    const decoded = await ctxA.decodeAudioData(buf.slice(0));
-    SFX_BUFFERS[key] = decoded;
+    if(ctxA){
+      try{
+        const buf = await blob.arrayBuffer();
+        const decoded = await ctxA.decodeAudioData(buf.slice(0));
+        SFX_BUFFERS[key] = decoded;
+      }catch(e){
+        console.warn('decode blob failed, use HTMLAudio fallback:', key, e);
+      }
+    }
     return true;
   }catch(e){
-    console.warn('decode sfx blob failed:', key, e);
+    console.warn('load sfx blob failed:', key, e);
     return false;
   }
 }
 
 function playSfx(type){
   const ctxA = ensureAudioContext();
-  if(!ctxA) return;
-  if(ctxA.state === 'suspended'){
+
+  if(ctxA && ctxA.state === 'suspended'){
     ctxA.resume().catch(()=>{});
   }
+
   const buf = SFX_BUFFERS[type] || SFX_BUFFERS.click;
-  if(buf){
+
+  if(ctxA && buf){
     try{
       const src = ctxA.createBufferSource();
       src.buffer = buf;
+
       const gain = ctxA.createGain();
       gain.gain.value = 0.8;
       src.connect(gain).connect(ctxA.destination);
-      src.start(ctxA.currentTime);
+
+      if(ctxA.state === 'running'){
+        src.start(0);
+      }else{
+        ctxA.resume().then(() => src.start(0)).catch(()=>{});
+      }
       return;
     }catch(e){}
   }
-  try{
-    const osc = ctxA.createOscillator();
-    const gain = ctxA.createGain();
-    osc.type = type === 'flick' ? 'sawtooth' : 'sine';
-    osc.frequency.setValueAtTime(type === 'drag' ? 660 : 880, ctxA.currentTime);
-    gain.gain.setValueAtTime(0.12, ctxA.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctxA.currentTime + 0.06);
-    osc.connect(gain).connect(ctxA.destination);
-    osc.start();
-    osc.stop(ctxA.currentTime + 0.065);
-  }catch(e){}
+
+  // WebAudio 不可用时用 HTMLAudio 池
+  if(playHtmlSfx(type)) return;
+
+  // 最后兜底：合成短音
+  if(ctxA){
+    try{
+      const osc = ctxA.createOscillator();
+      const gain = ctxA.createGain();
+      osc.type = type === 'flick' ? 'sawtooth' : 'sine';
+      osc.frequency.setValueAtTime(type === 'drag' ? 660 : 880, ctxA.currentTime);
+      gain.gain.setValueAtTime(0.12, ctxA.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctxA.currentTime + 0.06);
+      osc.connect(gain).connect(ctxA.destination);
+      osc.start();
+      osc.stop(ctxA.currentTime + 0.065);
+    }catch(e){}
+  }
 }
 
 function normalizeZipName(path){
@@ -657,11 +721,11 @@ async function loadResourcesFromZip(zip){
   }
 
 for(const key of ['click','drag','flick']){
-  const hit = names.find(n => {
-    const bn = normalizeZipName(n);
-    return bn === `${key}.ogg` || bn === `${key}.mp3`;
-  });
+  const mp3 = names.find(n => normalizeZipName(n) === `${key}.mp3`);
+  const ogg = names.find(n => normalizeZipName(n) === `${key}.ogg`);
+  const hit = mp3 || ogg;
   if(!hit) continue;
+
   const blob = await zip.files[hit].async('blob');
   await loadAudioBufferFromBlob(key, blob);
 }
@@ -829,6 +893,12 @@ const S = {
     const v = parseFloat(localStorage.getItem('pgr_offset_ms'));
     return Number.isFinite(v) ? v : 0;
   })(),
+
+  bgCoverEnabled: (() => {
+  const v = localStorage.getItem('pgr_bg_cover');
+  if(v === null) return true;
+  return v === '1' || v === 'true';
+})(),
 };
 
 let previewAudio = null;
@@ -1187,14 +1257,14 @@ function pointInNoteJudgeArea(n, pointer, time){
   const sy = CANVAS_H / 900;
   const baseScale = getBaseNotePxScale(sy);
 
-  // 水平：非双押音符宽度的 100%，不乘 S.noteScale
+  // 水平：非双押音符宽度的 100%
   const nonMhWidth = 989 * baseScale;
   const halfW = nonMhWidth * 0.5;
 
   const dx = Math.abs(pt.localX - notePos.localX);
-  const dy = Math.abs(pt.localYMathUp - notePos.localYMathUp);
 
-  return dx <= halfW && dy <= FIXED_HIT_HALF_H;
+  // 垂直方向不限制，整条垂直线都有效
+  return dx <= halfW;
 }
 
 function evalLineSpeedRaw(line, timeSec, bpmSegs){
@@ -1524,6 +1594,16 @@ function updateStartBtn(){
   document.getElementById('start-btn').disabled = !ok;
 }
 
+function updateGameBg(){
+  const bgEl = document.getElementById('game-bg');
+  if(!bgEl) return;
+  if(S.bgCoverEnabled && S.current && S.current.coverUrl){
+    bgEl.style.backgroundImage = `url(${S.current.coverUrl})`;
+  }else{
+    bgEl.style.backgroundImage = 'none';
+  }
+}
+
 function selectSong(song, fromDrag){
   if(!song) return;
   const prevDiff = S.diff;
@@ -1585,10 +1665,7 @@ function startGame(){
   S.chart = diff.chart;
   S.totalNotes = S.chart.allNotes.filter(n => !n.isFake).length;
   S.songEnd = S.chart.allNotes.reduce((m,n)=>Math.max(m,n.endSec), 0);
-const bgEl = document.getElementById('game-bg');
-bgEl.style.backgroundImage = S.current.coverUrl
-  ? `url(${S.current.coverUrl})`
-  : 'none';
+updateGameBg();
 
   document.getElementById('select-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'block';
@@ -2033,7 +2110,7 @@ function drawHold(img, key, n, sy, headDist, tailDist, aboveSign){
 
 function renderGame(time, states){
 ctx.clearRect(0,0,CANVAS_W,CANVAS_H);
-ctx.fillStyle = 'rgba(0,0,0,0.32)';
+ctx.fillStyle = S.bgCoverEnabled ? 'rgba(0,0,0,0.32)' : '#0a0a0c';
 ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
 
   const cx = CANVAS_W/2, cy = CANVAS_H/2;
@@ -2651,6 +2728,9 @@ function refreshSettingsUI(){
   offsetRange.value = String(S.userOffsetMs);
   const sign = S.userOffsetMs > 0 ? '+' : '';
   offsetLabel.textContent = sign + S.userOffsetMs + ' ms';
+
+  const bgCoverToggle = document.getElementById('bg-cover-toggle');
+if(bgCoverToggle) bgCoverToggle.checked = S.bgCoverEnabled;
 }
 
 document.getElementById('btn-settings').onclick = () => {
@@ -2672,6 +2752,12 @@ offsetRange.oninput = () => {
   S.userOffsetMs = Number(offsetRange.value);
   localStorage.setItem('pgr_offset_ms', String(S.userOffsetMs));
   refreshSettingsUI();
+};
+
+document.getElementById('bg-cover-toggle').onchange = (e) => {
+  S.bgCoverEnabled = !!e.target.checked;
+  localStorage.setItem('pgr_bg_cover', S.bgCoverEnabled ? '1' : '0');
+  updateGameBg();
 };
 
 document.getElementById('diff-strip').onclick = e => {
