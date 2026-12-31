@@ -1806,6 +1806,37 @@ function upperBoundNote(time){
   return lo;
 }
 
+
+function tryJudgeDrags(time){
+  if(S.autoPlay) return;
+  if(!S.activePointers.size) return;
+
+  const arr = S.chart.allNotes;
+  // 只检查 startSec 在 [time - JUDGE.BAD, time] 的 Drag
+  const lo = lowerBoundNote(time - JUDGE.BAD);
+  const hi = upperBoundNote(time);
+
+  for(let i = lo; i < hi; i++){
+    const n = arr[i];
+    if(n.graded || n.isFake || n.type !== 4) continue;
+
+    // 不提前判定：必须已经到达音符时间
+    if(time < n.startSec) continue;
+    if(time > n.startSec + JUDGE.BAD) continue;
+
+    for(const p of S.activePointers.values()){
+      if(!p.hasPos) continue; // 键盘没有坐标，不参与 Drag 位置判定
+      if(pointInNoteJudgeArea(n, p, time)){
+        gradeNote(n, 'Perfect');
+        playSfx('drag');
+        spawnHitFx(n, time, 'Perfect');
+        break;
+      }
+    }
+  }
+}
+
+
 function gradeNote(n, grade){
   if(n.graded || n.isFake) return;
   n.graded = true;
@@ -1989,7 +2020,7 @@ function updateJudgments(time){
     S.hitEffects = S.hitEffects.filter(fx => time - fx.born <= fx.dur);
     return;
   }
-
+    tryJudgeDrags(time);
   while(S.missCursor < arr.length){
     const n = arr[S.missCursor];
     if(n.startSec + JUDGE.BAD >= time) break;
@@ -2695,21 +2726,30 @@ async function importPez(file, silentSelect, skipCache){
 
 async function discoverChartUrls(){
   const urls = new Set();
+
   if(location.protocol !== 'file:'){
+    // 1) 优先静态清单 charts/index.json
     try{
-      const r = await fetch('./charts/index.json');
+      const r = await fetch('./charts/index.json', { cache: 'no-store' });
       if(r.ok){
         const arr = await r.json();
         if(Array.isArray(arr)){
           arr.forEach(n => {
-            if(String(n).toLowerCase().endsWith('.pez')){
-              urls.add('./charts/' + encodeURIComponent(n));
-            }
+            if(!String(n).toLowerCase().endsWith('.pez')) return;
+            let raw = String(n).replace(/^\.?\//, '');
+            if(raw.startsWith('charts/')) raw = raw.slice('charts/'.length);
+            const encoded = raw.split('/').map(encodeURIComponent).join('/');
+            urls.add('./charts/' + encoded);
           });
         }
+      }else{
+        console.warn('charts/index.json 不可读:', r.status);
       }
-    }catch(e){}
+    }catch(e){
+      console.warn('fetch charts/index.json failed:', e);
+    }
 
+    // 2) 没有 index.json 时尝试 GitHub API 列目录
     if(urls.size === 0 && location.hostname.endsWith('github.io')){
       try{
         const user = location.hostname.split('.')[0];
@@ -2720,17 +2760,28 @@ async function discoverChartUrls(){
         if(r.ok){
           const files = await r.json();
           if(Array.isArray(files)){
-            files.filter(f => f.name.toLowerCase().endsWith('.pez'))
-                 .forEach(f => urls.add('./charts/' + encodeURIComponent(f.name)));
+            files
+              .filter(f => f.name.toLowerCase().endsWith('.pez'))
+              .forEach(f => {
+                const encoded = f.name.split('/').map(encodeURIComponent).join('/');
+                urls.add('./charts/' + encoded);
+              });
           }
+        }else{
+          console.warn('GitHub API 列目录失败:', r.status, api);
         }
-      }catch(e){}
+      }catch(e){
+        console.warn('GitHub API 请求失败:', e);
+      }
     }
   }
 
+  // 3) 最后回退 default.pez
   if(urls.size === 0){
     urls.add('./charts/default.pez');
   }
+
+  console.log('discovered chart urls:', Array.from(urls));
   return Array.from(urls);
 }
 
@@ -2741,27 +2792,27 @@ async function loadAllCharts(){
   }
   const urls = await discoverChartUrls();
   let okCount = 0;
-  for(const url of urls){
-    try{
-      const resp = await fetch(url);
-      if(!resp.ok) continue;
-      const blob = await resp.blob();
-      const fname = decodeURIComponent(url.split('/').pop());
-      const file = new File([blob], fname, { type: 'application/zip' });
-      const ok = await importPez(file, true);
-      if(ok) okCount++;
-    }catch(e){}
-  }
-  if(okCount > 0){
-    renderSongList();
-    if(S.songs.length){
-      const first = S.songs[0];
-      const avail = DIFF_ORDER.filter(d => first.diffs[d]);
-      S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
-      selectSong(first, false);
+for(const url of urls){
+  try{
+    const resp = await fetch(url, { cache: 'no-store' });
+    if(!resp.ok){
+      console.warn('fetch chart failed:', url, resp.status);
+      continue;
     }
-    toast(`已加载/合并 ${okCount} 个谱面`);
+    const blob = await resp.blob();
+    const fname = decodeURIComponent(url.split('/').pop());
+    const file = new File([blob], fname, { type: 'application/zip' });
+    const ok = await importPez(file, true);
+    if(ok) okCount++;
+    else console.warn('import chart failed:', url);
+  }catch(e){
+    console.warn('load chart error:', url, e);
   }
+}
+
+if(okCount === 0){
+  console.warn('未加载任何谱面：检查 charts/index.json、charts/default.pez 或 GitHub API 是否可用');
+}
 }
 
 async function restoreCache(){
