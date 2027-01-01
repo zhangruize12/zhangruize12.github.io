@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Phigros Simulator</title>
+<title>Phigros Chart Simulator</title>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
   :root{
@@ -45,6 +45,10 @@
 
   .select-body{flex:1;display:flex;align-items:center;padding:0 5vw 90px;
     gap:4vw;min-height:0}
+  .project-disclaimer{position:fixed;left:18px;right:112px;bottom:9px;z-index:25;
+    color:#777;font-size:10px;line-height:1.45;letter-spacing:.15px;
+    text-align:left;pointer-events:none;text-shadow:0 1px 3px #000}
+  @media(max-width:600px){.project-disclaimer{left:10px;right:90px;bottom:7px;font-size:9px}}
 
   .song-list{flex:1;max-width:44vw;display:flex;flex-direction:column;
     gap:2px;overflow-y:auto;scrollbar-width:none;
@@ -178,26 +182,42 @@
   .pause-card h3{font-weight:400;font-size:18px;color:#ddd;margin-bottom:4px}
 
   #loading-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
-    z-index:95;background:radial-gradient(ellipse at center,rgba(35,35,48,.96),rgba(0,0,0,.98));}
-  .loading-card{text-align:center;min-width:260px;color:#fff;animation:load-in .35s ease-out both}
-  .loading-mark{width:58px;height:58px;margin:0 auto 22px;border:2px solid rgba(255,255,255,.18);
-    border-top-color:#fff;border-right-color:#ffd166;border-radius:50%;animation:load-spin .85s linear infinite}
-  .loading-title{font-size:22px;font-weight:300;letter-spacing:7px;margin-left:7px}
-  .loading-sub{margin-top:10px;color:#999;font-size:11px;letter-spacing:2px}
+    z-index:195;background:radial-gradient(ellipse at 50% 42%,rgba(40,43,59,.94),rgba(5,6,10,.99));
+    backdrop-filter:blur(16px);}
+  .loading-card{text-align:center;width:min(360px,84vw);color:#fff;animation:load-in .45s cubic-bezier(.2,.8,.2,1) both}
+  .loading-mark{position:relative;width:76px;height:76px;margin:0 auto 26px;border:1px solid rgba(255,255,255,.14);
+    border-radius:50%;box-shadow:0 0 34px rgba(255,209,102,.12),inset 0 0 22px rgba(255,255,255,.04)}
+  .loading-mark:before,.loading-mark:after{content:'';position:absolute;inset:8px;border:2px solid transparent;border-top-color:#fff;border-right-color:#ffd166;border-radius:50%;animation:load-spin 1.1s linear infinite}
+  .loading-mark:after{inset:18px;border-top-color:rgba(255,255,255,.45);border-left-color:rgba(255,209,102,.7);animation-direction:reverse;animation-duration:1.7s}
+  .loading-title{font-size:19px;font-weight:500;letter-spacing:8px;margin-left:8px}
+  .loading-sub{margin-top:12px;color:#a5a7b2;font-size:10px;letter-spacing:2.4px}
+  .loading-track{height:2px;margin:28px auto 0;width:190px;background:rgba(255,255,255,.12);overflow:hidden}
+  .loading-track:after{content:'';display:block;width:42%;height:100%;background:linear-gradient(90deg,transparent,#ffd166,#fff);animation:load-progress 1.2s ease-in-out infinite}
+  @keyframes load-progress{0%{transform:translateX(-110%)}100%{transform:translateX(250%)}}
   @keyframes load-spin{to{transform:rotate(360deg)}}
-  @keyframes load-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-  #result-modal{position:fixed;inset:0;display:none;align-items:center;
-    justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(45,45,60,.92),rgba(0,0,0,.97));z-index:100;overflow:auto}
-  .result-card{position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(34,34,45,.96),rgba(12,12,17,.98));
-    border:1px solid rgba(255,255,255,.16);border-radius:2px;
-    padding:32px 42px;text-align:center;min-width:320px;max-width:min(92vw,520px);
-    box-shadow:0 18px 70px rgba(0,0,0,.65);animation:load-in .45s ease-out both}
-  .result-card:before{content:'';position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#ffd166,transparent)}
-  .result-card h2{letter-spacing:5px;text-transform:uppercase}
-  .result-card h2{font-weight:300;font-size:18px;color:#aaa;margin-bottom:8px}
-  .rank-big{font-size:64px;font-weight:800;line-height:1}
-  .result-stats{margin:14px 0;font-size:13px;color:#bbb;line-height:1.8}
-  .result-stats b{color:#fff}
+  @keyframes load-in{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+  #result-modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 28%,rgba(48,51,68,.76),rgba(4,5,9,.97));z-index:200;overflow:auto;padding:22px;box-sizing:border-box}
+  #result-modal .result-card{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(190px,.85fr) minmax(230px,1.15fr);gap:26px;
+    background:linear-gradient(135deg,rgba(28,30,42,.94),rgba(9,10,16,.97));
+    border:1px solid rgba(255,255,255,.17);border-radius:8px;padding:30px 34px;text-align:left;
+    width:min(760px,94vw);min-width:0;max-width:760px;box-shadow:0 24px 90px rgba(0,0,0,.72);animation:load-in .55s cubic-bezier(.18,.8,.25,1) both}
+  #result-modal .result-card:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,transparent,#ffd166 28%,#fff 55%,transparent)}
+  .result-left{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-width:0}
+  .result-kicker{font-size:10px;letter-spacing:4px;color:#aeb1bd;margin-bottom:18px}
+  .rank-big{font-size:clamp(76px,12vw,112px);font-weight:850;line-height:.95;letter-spacing:-5px;text-shadow:0 0 34px currentColor;animation:rank-in .7s .12s both}
+  @keyframes rank-in{from{opacity:0;transform:scale(.72) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+  .result-song{font-size:12px;color:#b7bac6;letter-spacing:1px;margin:22px 0 0;max-width:100%;overflow-wrap:anywhere}
+  .result-right{display:flex;flex-direction:column;justify-content:center;min-width:0}
+  .result-right h2{font-weight:500;font-size:19px;letter-spacing:5px;color:#fff;margin:0 0 18px}
+  .result-score-main{font-size:36px;font-weight:750;letter-spacing:1px;color:#fff;font-variant-numeric:tabular-nums}
+  .result-acc-main{font-size:13px;color:#c2c5d0;margin-top:4px}
+  .result-stats{margin:20px 0 18px;font-size:12px;color:#aeb1bd;line-height:1.9;border-top:1px solid rgba(255,255,255,.12);padding-top:14px}
+  .result-stats b{color:#fff;font-variant-numeric:tabular-nums}
+  .result-counts{color:#9da1ae;font-size:11px;margin-top:7px}
+  .result-newbest{min-height:20px;color:#ffd166;font-size:11px;font-weight:700;letter-spacing:1px;margin-top:10px}
+  #result-modal .result-card .btn{align-self:flex-start;margin-top:4px}
+  @media(max-width:600px){#result-modal .result-card{grid-template-columns:1fr;gap:16px;padding:26px 22px}.result-left{padding:8px 0}.rank-big{font-size:78px}.result-song{margin-top:12px}.result-right h2{display:none}#result-modal .result-card .btn{align-self:stretch}}
   .btn{pointer-events:auto;border:none;border-radius:3px;padding:9px 24px;
     font-weight:700;cursor:pointer;font-size:13px}
   .btn-primary{background:var(--accent);color:#111}
@@ -257,6 +277,7 @@
       </div>
     </div>
   </div>
+  <div class="project-disclaimer">alpha 1.1 · 本项目为独立开发的同人模拟器，与南京鸽游网络有限公司及《Phigros》官方无关，未获其官方认可、赞助或背书。</div>
 
   <button id="start-btn" disabled><span class="tri"></span></button>
 </div>
@@ -322,21 +343,26 @@
   </div>
 </div>
 
-<div id="loading-overlay" aria-live="polite"><div class="loading-card"><div class="loading-mark"></div><div class="loading-title">LOADING</div><div class="loading-sub">PREPARING CHART</div></div></div>
+<div id="loading-overlay" aria-live="polite"><div class="loading-card"><div class="loading-mark"></div><div class="loading-title">LOADING</div><div class="loading-sub">PREPARING CHART & AUDIO</div><div class="loading-track"></div></div></div>
 
 <div id="result-modal">
   <div class="result-card">
-    <h2>RESULT</h2>
-    <div id="result-song" style="font-size:13px;color:#aaa;letter-spacing:1px;margin:0 0 10px;"></div>
-    <div class="rank-big" id="result-rank">φ</div>
-    <div class="result-stats">
-      分数 <b id="result-score">1000000</b><br>
-      准确率 <b id="result-acc">100.00%</b><br>
-      最大连击 <b id="result-combo">0</b><br>
-      <span style="color:#888">Perfect <b id="r-perfect">0</b> · Good <b id="r-good">0</b> · Bad <b id="r-bad">0</b> · Miss <b id="r-miss">0</b></span>
-      <div id="result-newbest" style="min-height:18px;color:#ffd166;font-size:12px;font-weight:700;"></div>
+    <div class="result-left">
+      <div class="result-kicker">PLAY RESULT</div>
+      <div class="rank-big" id="result-rank">φ</div>
+      <div class="result-song" id="result-song"></div>
     </div>
-    <button class="btn btn-primary" id="result-back">返回选歌</button>
+    <div class="result-right">
+      <h2>RESULT</h2>
+      <div class="result-score-main" id="result-score">1000000</div>
+      <div class="result-acc-main">ACCURACY　<b id="result-acc">100.00%</b></div>
+      <div class="result-stats">
+        MAX COMBO　<b id="result-combo">0</b>
+        <div class="result-counts">PERFECT <b id="r-perfect">0</b>　 GOOD <b id="r-good">0</b>　 BAD <b id="r-bad">0</b>　 MISS <b id="r-miss">0</b></div>
+        <div class="result-newbest" id="result-newbest"></div>
+      </div>
+      <button class="btn btn-primary" id="result-back">返回选歌</button>
+    </div>
   </div>
 </div>
 
@@ -371,7 +397,7 @@ const FALLBACK_AUDIO_URLS = {
   flick: ['./assets/flick.mp3', './assets/flick.ogg']
 };
 
-const FLOW_SPEED_MULTIPLIER = 2; // 全局流速倍率；判定线与音符共用同一速度积分
+const FLOW_SPEED_MULTIPLIER = 2; // 流速降为此前的 1/2；判定线与音符共用同一速度积分
 const BASE_PPS = 360;
 const DEFAULT_LINE_LENGTH = 2000; // 保留原始默认判定线长度
 const NOTE_REF_H = 160;
@@ -763,6 +789,7 @@ const S = {
 
   playing: false, paused: false,
   audio: null,
+  audioEnded: false,
   t0: 0, pausedAt: 0, pauseChartTime: 0,
   raf: 0,
 
@@ -911,37 +938,35 @@ function ease(type, p){
   p = Math.max(0, Math.min(1, p));
   const t = p;
   switch(type){
-    case 1: return t;
-    case 2: return Math.sin((t * Math.PI) / 2);
-    case 3: return 1 - Math.cos((t * Math.PI) / 2);
-    case 4: return 1 - (1 - t) * (1 - t);
-    case 5: return t * t;
-    case 6: return -(Math.cos(Math.PI * t) - 1) / 2;
-    case 7: return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-    case 8: return 1 - Math.pow(1 - t, 3);
-    case 9: return t * t * t;
-    case 10: return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    case 11: return 1 - Math.pow(1 - t, 4);
-    case 12: return Math.pow(t, 4);
-    case 13: return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
-    case 14: return 1 - Math.pow(1 - t, 5);
-    case 15: return Math.pow(t, 5);
-    case 16: return t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2;
-    case 17: return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-    case 18: return t === 0 ? 0 : Math.pow(2, 10 * t - 10);
-    case 19: return t === 0 ? 0 : t === 1 ? 1 : t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2;
-    case 20: return Math.sqrt(1 - Math.pow(t - 1, 2));
-    case 21: return 1 - Math.sqrt(1 - Math.pow(t, 2));
-    case 22: return t < 0.5 ? (1 - Math.sqrt(1 - Math.pow(2 * t, 2))) / 2 : (Math.sqrt(1 - Math.pow(-2 * t + 2, 2)) + 1) / 2;
-    case 23: { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
-    case 24: { const c1 = 1.70158, c3 = c1 + 1; return c3 * t * t * t - c1 * t * t; }
-    case 25: { const c2 = 1.70158 * 1.525; return t < 0.5 ? (Math.pow(2 * t, 2) * ((c2 + 1) * 2 * t - c2)) / 2 : (Math.pow(2 * t - 2, 2) * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2; }
-    case 26: { if (t === 0 || t === 1) return t; const c4 = (2 * Math.PI) / 3; return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1; }
-    case 27: { if (t === 0 || t === 1) return t; const c4 = (2 * Math.PI) / 3; return -Math.pow(2, 10 * t - 10) * Math.sin((t * 10 - 10.75) * c4); }
-    case 28: { if (t === 0 || t === 1) return t; const c5 = (2 * Math.PI) / 4.5; return t < 0.5 ? -(Math.pow(2, 20 * t - 10) * Math.sin((20 * t - 11.125) * c5)) / 2 : (Math.pow(2, -20 * t + 10) * Math.sin((20 * t - 11.125) * c5)) / 2 + 1; }
-    case 29: { const n1 = 7.5625, d1 = 2.75; if (t < 1 / d1) return n1 * t * t; if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75; if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375; return n1 * (t -= 2.625 / d1) * t + 0.984375; }
-    case 30: return 1 - ease(29, 1 - t);
-    case 31: return t < 0.5 ? (1 - ease(29, 1 - 2 * t)) / 2 : (1 + ease(29, 2 * t - 1)) / 2;
+    case 1: return t; // Linear
+    case 2: return Math.sin((t * Math.PI) / 2); // OutSine
+    case 3: return 1 - Math.cos((t * Math.PI) / 2); // InSine
+    case 4: return 1 - (1 - t) * (1 - t); // OutQuad
+    case 5: return t * t; // InQuad
+    case 6: return -(Math.cos(Math.PI * t) - 1) / 2; // IOSine
+    case 7: return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // IOQuad
+    case 8: return 1 - Math.pow(1 - t, 3); // OutCubic
+    case 9: return t * t * t; // InCubic
+    case 10: return 1 - Math.pow(1 - t, 4); // OutQuart
+    case 11: return Math.pow(t, 4); // InQuart
+    case 12: return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // IOCubic
+    case 13: return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2; // IOQuart
+    case 14: return 1 - Math.pow(1 - t, 5); // OutQuint
+    case 15: return Math.pow(t, 5); // InQuint
+    case 16: return t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2; // IOQuint
+    case 17: return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); // OutExpo
+    case 18: return t === 0 ? 0 : Math.pow(2, 10 * t - 10); // InExpo
+    case 19: return t === 0 ? 0 : t === 1 ? 1 : t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2; // IOExpo
+    case 20: return Math.sqrt(1 - Math.pow(t - 1, 2)); // OutCirc
+    case 21: return 1 - Math.sqrt(1 - Math.pow(t, 2)); // InCirc
+    case 22: return t < 0.5 ? (1 - Math.sqrt(1 - Math.pow(2 * t, 2))) / 2 : (Math.sqrt(1 - Math.pow(-2 * t + 2, 2)) + 1) / 2; // IOCirc
+    case 23: { const c1 = 1.70158, c2 = c1 * 1.525; return t < 0.5 ? (Math.pow(2*t,2)*((c2+1)*2*t-c2))/2 : (Math.pow(2*t-2,2)*((c2+1)*(2*t-2)+c2)+2)/2; } // IOBack
+    case 24: { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); } // OutElastic
+    case 25: { const c4 = (2 * Math.PI) / 3; return t === 0 ? 0 : t === 1 ? 1 : -Math.pow(2, 10*t-10) * Math.sin((t*10-10.75)*c4); } // InElastic
+    case 26: { const n1 = 7.5625, d1 = 2.75; if (t < 1/d1) return n1*t*t; if (t < 2/d1) return n1*(t-=1.5/d1)*t+0.75; if (t < 2.5/d1) return n1*(t-=2.25/d1)*t+0.9375; return n1*(t-=2.625/d1)*t+0.984375; } // OutBounce
+    case 27: return 1 - ease(26, 1 - t); // InBounce
+    case 28: return t < 0.5 ? (1 - ease(26, 1 - 2*t))/2 : (1 + ease(26, 2*t - 1))/2; // IOBounce
+    case 29: { const c5 = (2 * Math.PI) / 4.5; return t === 0 || t === 1 ? t : t < 0.5 ? -(Math.pow(2, 20*t-10)*Math.sin((20*t-11.125)*c5))/2 : (Math.pow(2, -20*t+10)*Math.sin((20*t-11.125)*c5))/2+1; } // IOElastic
     default: return t;
   }
 }
@@ -1099,7 +1124,7 @@ function parseRPE(json){
       size: Number(n.size) || 1,
       yOffset: Number(n.yOffset) || 0,
       isFake: Number(n.isFake) || 0,
-      visibleTime: Number(n.visibleTime) || 999,
+      visibleTime: Number.isFinite(Number(n.visibleTime)) && n.visibleTime !== null && n.visibleTime !== undefined ? Math.max(0, Number(n.visibleTime)) : 4,
     }));
     return { layers, notes, isCover: line.isCover ?? 1 };
   });
@@ -1131,7 +1156,8 @@ function parseRPE(json){
     previousPlayable = note;
   }
 
-  const chart = { meta, bpmList, offsetMs, lines, allNotes, floorTables: [], floorDt: 0.01 };
+  const maxVisibleTime = allNotes.reduce((m, n) => Math.max(m, n.visibleTime), 4);
+  const chart = { meta, bpmList, offsetMs, lines, allNotes, maxVisibleTime, floorTables: [], floorDt: 0.01 };
   buildFloorTables(chart);
   return chart;
 }
@@ -1643,10 +1669,8 @@ async function startGame(){
   document.getElementById('start-btn').disabled = true;
   ensureAudioContext();
   stopPreview();
-  // 让 Loading 过渡至少显示一小段时间，避免初始化太快时闪烁。
-  await new Promise(resolve => setTimeout(resolve, 520));
-  loading.style.display = 'none';
-  gameStarting = false;
+  // Loading 覆盖整个初始化阶段，并等待音频至少进入可播放状态。
+  const loadingStartedAt = performance.now();
 
   S.chart = diff.chart;
   S.totalNotes = S.chart.allNotes
@@ -1687,14 +1711,30 @@ async function startGame(){
   S.chart.allNotes.forEach(n => { n.graded=false; n.holding=false; n.holdSource=null; n.holdJudged=false; });
 
   if(S.audio){ S.audio.pause(); S.audio=null; }
+  S.audioEnded = false;
   if(S.current.audioUrl){
     S.audio = new Audio(S.current.audioUrl);
+    S.audio.preload = 'auto';
     S.audio.playsInline = true;
     S.audio.setAttribute('playsinline', '');
     S.audio.setAttribute('webkit-playsinline', '');
+    S.audio.addEventListener('ended', () => { S.audioEnded = true; }, { once:true });
     S.audio.currentTime = 0;
     S.audio.load();
-    S.audio.play().catch(()=>{});
+    // 避免音频尚未准备好就撤掉 Loading；最多等待 10 秒，失败时保留错误提示。
+    if(S.audio.readyState < 3){
+      await Promise.race([
+        new Promise(resolve => S.audio.addEventListener('canplay', resolve, {once:true})),
+        new Promise(resolve => setTimeout(resolve, 10000))
+      ]);
+    }
+  }
+  // 先完成最短 Loading 展示，再启动音乐与游戏时钟，避免加载动画期间偷跑歌曲。
+  const loadingRemain = Math.max(0, 520 - (performance.now() - loadingStartedAt));
+  if(loadingRemain) await new Promise(resolve => setTimeout(resolve, loadingRemain));
+  if(S.audio){
+    try { await S.audio.play(); }
+    catch(e){ console.warn('audio playback did not start:', e); toast('音频未能自动播放，请检查浏览器音频权限'); }
   }
   S.t0 = performance.now();
   S.playing = true; S.paused = false;
@@ -1704,6 +1744,9 @@ async function startGame(){
     `${S.diff} Lv.${fmtLevel(diff.level, S.diff)}`;
 
   if(S.raf) cancelAnimationFrame(S.raf);
+  // 此时画面、谱面与音频都已准备完毕，撤掉 Loading 后立即进入首帧。
+  loading.style.display = 'none';
+  gameStarting = false;
   gameLoop();
 }
 
@@ -2104,7 +2147,9 @@ function gameLoop(){
   updateJudgments(time);
   renderGame(time, states);
   updateHUD();
-  if(time > S.songEnd + 2){ endGame(); return; }
+  const chartFinished = time > S.songEnd + 2;
+  const audioFinished = !S.current.audioUrl || S.audioEnded;
+  if(chartFinished && audioFinished){ endGame(); return; }
   S.raf = requestAnimationFrame(gameLoop);
 }
 
@@ -2217,17 +2262,16 @@ function renderGame(time, states){
 
   const drawNotes = [];
   const added = new Set();
-  const winLo = lowerBoundNote(time - 4);
-  const winHi = upperBoundNote(time + 4);
-  for(let i = winLo; i < winHi; i++){
-    const n = S.chart.allNotes[i];
+  // 音符有独立的 n.speed，不能用判定线速度或固定时间/距离窗口推断
+  // 它是否已经进入屏幕。这里逐个检查未结算音符：visibleTime 只负责
+  // 控制音符最早出现的时刻，位置完全交给 getNoteScreenPos() 的
+  // (Floor 差值 × BASE_PPS × n.speed) 计算。画布自身负责裁掉屏幕外像素。
+  // 这样慢速、快速、变速判定线及 Hold 尾部都不会因候选窗口而迟显。
+  for(const n of S.chart.allNotes){
     if(n.graded || n.isFake) continue;
+    if(time < n.startSec - n.visibleTime) continue;
     const st = states[n.lineIndex];
     if(!st) continue;
-    const noteFloor = getFloorPos(S.chart, n.lineIndex, n.startSec);
-    const curFloor = getFloorPos(S.chart, n.lineIndex, time);
-    const dist = (noteFloor - curFloor) * BASE_PPS * (n.speed || 1);
-    if(dist < -1200 || dist > 1800) continue;
     drawNotes.push({ n, st }); added.add(n);
   }
   for(const n of S.holdingNotes){
@@ -2242,7 +2286,12 @@ function renderGame(time, states){
     const noteAlpha = Math.max(0, Math.min(1, (n.alpha ?? 255) / 255));
     ctx.save();
     ctx.translate(pos.px, pos.py);
-    ctx.rotate(pos.rad);
+    // Apply the judge-line rotation in chart coordinates, then account for
+    // non-uniform canvas scaling. This keeps Hold bodies on the same tilted
+    // local axis as their head even when canvas X/Y scales differ.
+    const rotCos = Math.cos(pos.rad), rotSin = Math.sin(pos.rad);
+    const xScaleFix = sx / sy;
+    ctx.transform(xScaleFix * rotCos, rotSin, -xScaleFix * rotSin, rotCos, 0, 0);
     ctx.globalAlpha = noteAlpha;
     const { img, key } = getNoteImage(n);
 
@@ -2290,12 +2339,15 @@ function renderGame(time, states){
     ctx.rotate(fx.rad || 0);
     ctx.globalAlpha = 1 - p * 0.75;
     ctx.globalCompositeOperation = 'source-over';
+    // drawSize must cover both the sprite-sheet and fallback branches, and
+    // remain available to the particle renderer below.
+    let drawSize = 120 * sx;
     if(sheet){
       const fw = sheet.width / HIT_FX_COLS, fh = sheet.height / HIT_FX_ROWS;
-      const drawSize = fw;
+      drawSize = fw;
       ctx.drawImage(sheet, col*fw, row*fh, fw, fh, -drawSize/2, -drawSize/2, drawSize, drawSize);
     }else{
-      const size = 120 * (0.7 + p * 0.8) * sx;
+      const size = drawSize * (0.7 + p * 0.8);
       ctx.strokeStyle = fx.grade === 'Good' ? `rgba(158,213,243,${0.65*(1-p)})` : `rgba(255,223,107,${0.65*(1-p)})`;
       ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(0, 0, size * 0.35, 0, Math.PI * 2); ctx.stroke();
@@ -2304,13 +2356,14 @@ function renderGame(time, states){
     for(const particle of (fx.particles || [])){
       const pt = Math.max(0, Math.min(1, (time - fx.born - particle.delay) / fx.dur));
       if(pt <= 0 || pt >= 1) continue;
-      const distance = particle.speed * pt;
+      const distance = (drawSize * 0.55 + particle.speed * 0.35) * pt * 2;
       const x = Math.cos(particle.angle) * distance;
       const y = Math.sin(particle.angle) * distance;
-      ctx.globalAlpha = (1 - pt) * 0.85;
-      ctx.fillStyle = `rgba(${particleColor},${(1-pt)*0.9})`;
+      ctx.globalAlpha = (1 - pt) * 0.42;
+      ctx.fillStyle = `rgba(${particleColor},${(1-pt)*0.75})`;
       ctx.beginPath();
-      ctx.arc(x, y, particle.size * (1 - pt * 0.45), 0, Math.PI * 2);
+      // 粒子本体尺寸沿用原值；扩散范围在 distance 计算中单独扩大为 2 倍。
+      ctx.arc(x, y, particle.size * (1 - pt * 0.35), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -2684,72 +2737,43 @@ async function discoverChartUrls(){
     let value = raw.trim().replace(/\\/g, '/');
     if(!/\.pez(?:[?#].*)?$/i.test(value)) return;
     try{
-      if(/^https?:\/\//i.test(value)){
-        urls.add(value);
-        return;
-      }
+      if(/^https?:\/\//i.test(value)){ urls.add(value); return; }
       value = value.replace(/^\.\//, '').replace(/^\/+/, '');
-      if(value.toLowerCase().startsWith('charts/')) value = value.slice(7);
-      const encoded = value.split('/').map(part => encodeURIComponent(decodeURIComponent(part))).join('/');
+      // GitHub Contents API returns paths relative to the repository root,
+      // e.g. project4/charts/subdir/song.pez. Strip the hosted project prefix
+      // before resolving against PROJECT_CHARTS_URL to avoid duplicating it.
+      const lowerPath = value.toLowerCase();
+      if(lowerPath.startsWith('project4/charts/')) value = value.slice('project4/charts/'.length);
+      else if(lowerPath === 'project4/charts') value = '';
+      else if(lowerPath.startsWith('charts/')) value = value.slice('charts/'.length);
+      const encoded = value.split('/').filter(Boolean).map(part => encodeURIComponent(decodeURIComponent(part))).join('/');
       urls.add(new URL(encoded, PROJECT_CHARTS_URL).href);
     }catch(err){ console.warn('无效的谱面路径:', raw, err); }
   };
-  const collect = (value) => {
-    if(typeof value === 'string'){ addPezPath(value); return; }
-    if(Array.isArray(value)){ value.forEach(collect); return; }
-    if(value && typeof value === 'object'){
-      // Common index layouts: {charts:[...]}, {files:[...]}, or a name->metadata map.
-      for(const key of ['charts','files','items','pez','list','data']){
-        if(value[key] != null){ collect(value[key]); return; }
-      }
-      for(const field of ['file','filename','fileName','path','url','src']){
-        if(typeof value[field] === 'string') addPezPath(value[field]);
-      }
-      // Some hand-written indexes use PEZ filenames as object keys.
-      Object.entries(value).forEach(([key, child]) => {
-        if(/\.pez$/i.test(key)) addPezPath(key);
-        else if(child && typeof child === 'object') collect(child);
-        else if(typeof child === 'string' && /\.pez(?:[?#].*)?$/i.test(child)) addPezPath(child);
-      });
-    }
-  };
 
-  try{
-    const r = await fetch(PROJECT_CHARTS_URL + 'index.json', { cache: 'no-store' });
-    if(r.ok){
-      const data = await r.json();
-      // 仓库当前 index.json 是纯文件名数组，PEZ 与 index.json 同目录。
-      if(Array.isArray(data)){
-        for(const entry of data){
-          if(typeof entry === 'string') addPezPath(entry);
-          else collect(entry);
+  // 不依赖 index.json：通过公开 GitHub Contents API 遍历正确仓库中的
+  // project4/charts 目录，再从 GitHub Pages 下载 PEZ；支持多层子目录。
+  const apiRoot = 'https://api.github.com/repos/zhangruize12/zhangruize12.github.io/contents/project4/charts?ref=main';
+  const queue = [apiRoot];
+  const visited = new Set();
+  while(queue.length){
+    const api = queue.shift();
+    if(visited.has(api)) continue;
+    visited.add(api);
+    try{
+      const r = await fetch(api, { headers:{ Accept:'application/vnd.github+json' }, cache:'no-store' });
+      if(!r.ok){ console.warn('GitHub charts API 请求失败:', r.status, api); continue; }
+      const entries = await r.json();
+      if(!Array.isArray(entries)) continue;
+      for(const entry of entries){
+        if(entry.type === 'dir' && entry.url) queue.push(entry.url);
+        else if(entry.type === 'file' && /\.pez$/i.test(String(entry.name))){
+          addPezPath(entry.path || entry.name);
         }
-      }else collect(data);
-      console.log('index.json discovered PEZ files:', urls.size);
-    }else console.warn('远程 charts/index.json 不可读:', r.status);
-  }catch(e){ console.warn('读取远程 charts/index.json 失败:', e); }
-
-  // Pages 目录无自动列表能力；若 index 未列出 PEZ，则尝试 GitHub Contents API。
-  if(urls.size === 0){
-    const apiRoot = 'https://api.github.com/repos/zhangruize12/project4/contents/charts';
-    const queue = [apiRoot];
-    while(queue.length){
-      const api = queue.shift();
-      try{
-        const r = await fetch(api, { headers: { Accept: 'application/vnd.github+json' } });
-        if(!r.ok){ console.warn('GitHub charts API 请求失败:', r.status, api); continue; }
-        const entries = await r.json();
-        if(!Array.isArray(entries)) continue;
-        for(const entry of entries){
-          if(entry.type === 'dir' && entry.url) queue.push(entry.url);
-          else if(entry.type === 'file' && /\.pez$/i.test(String(entry.name))){
-            addPezPath(entry.download_url || entry.html_url || entry.name);
-          }
-        }
-      }catch(e){ console.warn('GitHub charts 目录读取失败:', api, e); }
-    }
+      }
+    }catch(e){ console.warn('GitHub charts 目录读取失败:', api, e); }
   }
-  console.log('discovered remote chart urls:', Array.from(urls));
+  console.log('index.json-free chart discovery:', Array.from(urls));
   return Array.from(urls);
 }
 
@@ -2779,7 +2803,7 @@ async function loadAllCharts(){
     }
     toast(`已加载/合并 ${okCount} 个谱面`);
   }else{
-    console.warn('未加载任何谱面：检查 charts/index.json、charts/default.pez 或 GitHub API 是否可用');
+    console.warn('未加载任何谱面：检查 GitHub charts API 是否可用，或手动导入谱面');
   }
 }
 
