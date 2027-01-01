@@ -9,13 +9,12 @@
   :root{
     --bg:#0b0b0e; --panel:#141418; --line:#2a2a30;
     --txt:#e8e8ec; --dim:#7a7a86; --accent:#ffd166;
-    --ez:#2ecc71; --hd:#3498db; --in:#e74c3c; --at:#808080; --sp:#f1c40f;
+    --ez:#2ecc71; --hd:#3498db; --in:#e74c3c; --at:#808080; --sp:#f1c40f; --lg:#a55eea;
   }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
     font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 
-  /* ========== 选歌界面 ========== */
   #select-screen{position:fixed;inset:0;display:flex;flex-direction:column;
     background:radial-gradient(ellipse at 70% 40%,#1a1a22 0%,#0b0b0e 70%)}
 
@@ -24,8 +23,9 @@
     clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);
     border-bottom:1px solid #222}
   .topbar .back{font-size:22px;margin-right:14px;cursor:pointer;color:#fff}
-  .topbar .sort-info{font-size:12px;line-height:1.25;color:#ccc}
-  .topbar .sort-info b{color:#fff;font-size:13px}
+  .sort-info{font-size:12px;line-height:1.25;color:#ccc;cursor:pointer;user-select:none}
+  .sort-info b{color:#fff;font-size:13px}
+  #sort-dir{display:inline-block;margin-left:4px;color:#ffd166;font-weight:700;cursor:pointer}
   .topbar .spacer{flex:1}
   .topbar .tool{font-size:12px;color:#aaa;margin-left:10px;cursor:pointer;
     padding:4px 8px;border:1px solid #2a2a30;border-radius:3px;white-space:nowrap}
@@ -74,12 +74,7 @@
   }
   .song-row.selected .title{color:#fff}
   .song-row.selected .composer{color:#999}
-  .song-meta{
-    display:flex;
-    flex-direction:column;
-    min-width:0;
-    flex:1;
-  }
+  .song-meta{display:flex;flex-direction:column;min-width:0;flex:1;}
 
   .diff-tag{margin-left:auto;flex-shrink:0;width:48px;height:40px;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -88,15 +83,22 @@
     line-height:1.1}
   .diff-tag .lv{font-size:17px}
   .diff-tag .nm{font-size:9px;font-weight:700;letter-spacing:.5px}
+  .diff-tag .nm.legacy-label{font-size:6px;letter-spacing:-.35px;white-space:nowrap}
   .song-row:not(.selected) .diff-tag{background:transparent;color:var(--dim);
-    clip-path:none;width:auto;font-size:12px;font-weight:400}
+    clip-path:none;width:auto;font-size:12px;font-weight:400;
+    flex-direction:row;gap:3px;align-items:center}
+  .song-row:not(.selected) .diff-tag .lv{font-size:12px}
+  .song-row:not(.selected) .diff-tag .grade{font-size:11px;font-weight:700}
 
   .jacket-wrap{flex:0 0 40vw;max-width:520px;display:flex;flex-direction:column;
     align-items:flex-end;justify-content:center;padding-right:2vw}
-  .jacket-frame{width:100%;aspect-ratio:16/10;
-    transform:skewX(-10deg);overflow:hidden;
-    box-shadow:0 8px 40px rgba(0,0,0,.6);
-    background:#18181e center/cover no-repeat;}
+  .jacket-frame{width:100%;aspect-ratio:16/10;max-height:58vh;
+    position:relative;isolation:isolate;transform:skewX(-6deg);overflow:hidden;
+    box-shadow:0 8px 40px rgba(0,0,0,.6);background:#18181e;}
+  .jacket-frame::before{content:"";position:absolute;inset:-10%;
+    background-image:var(--jacket-image,none);background-position:center;
+    background-repeat:no-repeat;background-size:contain;
+    transform:skewX(6deg);transform-origin:center;z-index:0;}
 
   .diff-area{width:100%;margin-top:12px;display:none;align-items:center;
     justify-content:flex-start;gap:12px}
@@ -110,16 +112,19 @@
     gap:0;line-height:1.05;min-width:46px}
   .diff-strip .cell .num{font-size:15px}
   .diff-strip .cell .nm{font-size:10px;letter-spacing:.5px}
+  .diff-strip .cell[data-diff="L"] .nm{font-size:7px;letter-spacing:-.2px;white-space:nowrap}
   .diff-strip .cell[data-diff="EZ"]{color:#2ecc71}
   .diff-strip .cell[data-diff="HD"]{color:#3498db}
   .diff-strip .cell[data-diff="IN"]{color:#e74c3c}
   .diff-strip .cell[data-diff="AT"]{color:#808080}
   .diff-strip .cell[data-diff="SP"]{color:#f1c40f}
+  .diff-strip .cell[data-diff="L"]{color:#a55eea}
   .diff-strip .cell[data-diff="EZ"].active{background:#2ecc71;color:#111}
   .diff-strip .cell[data-diff="HD"].active{background:#3498db;color:#fff}
   .diff-strip .cell[data-diff="IN"].active{background:#e74c3c;color:#fff}
   .diff-strip .cell[data-diff="AT"].active{background:#808080;color:#fff}
   .diff-strip .cell[data-diff="SP"].active{background:#f1c40f;color:#111}
+  .diff-strip .cell[data-diff="L"].active{background:#a55eea;color:#fff}
 
   .mirror-tag{font-size:11px;font-weight:600;color:#ccc;
     background:#1a1a20;padding:4px 12px;border-radius:2px;
@@ -143,22 +148,13 @@
     border-top:12px solid transparent;border-bottom:12px solid transparent;
     border-left:18px solid #111;margin-left:6px}
 
-  /* ========== 游玩界面 ========== */
   #game-screen{position:fixed;inset:0;display:none;background:#000;z-index:60;touch-action:none}
-  #game-bg{
-    position:absolute;
-    inset:-40px;
-    z-index:0;
-    background:#000 center/cover no-repeat;
-    filter:blur(28px);
-    transform:scale(1.12);
-    opacity:.6;
-    pointer-events:none;
-  }
-  #game-canvas{position:relative;z-index:1;width:100%;height:100%;display:block;background:transparent}
+  #game-bg{position:absolute;inset:-40px;z-index:0;background:#000 center/cover no-repeat;
+    filter:blur(28px);transform:scale(1.12);opacity:.6;pointer-events:none}
+  #game-canvas{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:100%;height:100%;display:block;background:transparent}
   #hud{position:absolute;inset:0;z-index:2;pointer-events:none;
-    display:flex;flex-direction:column;justify-content:space-between;
-    padding:14px 18px}
+    display:flex;flex-direction:column;justify-content:space-between;padding:14px 18px}
   .hud-top{position:relative;display:flex;align-items:flex-start;justify-content:space-between}
   .pause-icon-btn{pointer-events:auto;background:transparent;color:#fff;
     border:none;cursor:pointer;font-size:24px;font-weight:800;line-height:1;
@@ -171,8 +167,7 @@
     opacity:0;transition:opacity .1s}
   .hud-score{font-size:26px;font-weight:700;letter-spacing:1px;
     text-shadow:0 0 12px rgba(255,255,255,.45);min-width:120px;text-align:right}
-  .hud-bottom{display:flex;justify-content:space-between;align-items:flex-end;
-    padding:0 4px}
+  .hud-bottom{display:flex;justify-content:space-between;align-items:flex-end;padding:0 4px}
   .hud-song{font-size:18px;font-weight:600;color:#ddd;text-shadow:0 0 8px rgba(0,0,0,.8)}
   .hud-diff{font-size:18px;font-weight:600;color:#ddd;text-shadow:0 0 8px rgba(0,0,0,.8)}
 
@@ -182,10 +177,23 @@
     padding:26px 32px;display:flex;flex-direction:column;gap:12px;min-width:240px;text-align:center}
   .pause-card h3{font-weight:400;font-size:18px;color:#ddd;margin-bottom:4px}
 
+  #loading-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    z-index:95;background:radial-gradient(ellipse at center,rgba(35,35,48,.96),rgba(0,0,0,.98));}
+  .loading-card{text-align:center;min-width:260px;color:#fff;animation:load-in .35s ease-out both}
+  .loading-mark{width:58px;height:58px;margin:0 auto 22px;border:2px solid rgba(255,255,255,.18);
+    border-top-color:#fff;border-right-color:#ffd166;border-radius:50%;animation:load-spin .85s linear infinite}
+  .loading-title{font-size:22px;font-weight:300;letter-spacing:7px;margin-left:7px}
+  .loading-sub{margin-top:10px;color:#999;font-size:11px;letter-spacing:2px}
+  @keyframes load-spin{to{transform:rotate(360deg)}}
+  @keyframes load-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
   #result-modal{position:fixed;inset:0;display:none;align-items:center;
-    justify-content:center;background:rgba(0,0,0,.82);z-index:100}
-  .result-card{background:#18181e;border:1px solid #2a2a30;border-radius:8px;
-    padding:28px 36px;text-align:center;min-width:300px}
+    justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(45,45,60,.92),rgba(0,0,0,.97));z-index:100;overflow:auto}
+  .result-card{position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(34,34,45,.96),rgba(12,12,17,.98));
+    border:1px solid rgba(255,255,255,.16);border-radius:2px;
+    padding:32px 42px;text-align:center;min-width:320px;max-width:min(92vw,520px);
+    box-shadow:0 18px 70px rgba(0,0,0,.65);animation:load-in .45s ease-out both}
+  .result-card:before{content:'';position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#ffd166,transparent)}
+  .result-card h2{letter-spacing:5px;text-transform:uppercase}
   .result-card h2{font-weight:300;font-size:18px;color:#aaa;margin-bottom:8px}
   .rank-big{font-size:64px;font-weight:800;line-height:1}
   .result-stats{margin:14px 0;font-size:13px;color:#bbb;line-height:1.8}
@@ -205,12 +213,11 @@
 </head>
 <body>
 
-<!-- ========== 选歌界面 ========== -->
 <div id="select-screen">
   <div class="topbar">
     <div class="back">←</div>
-    <div class="sort-info">
-      排序方式<br><b>难度</b>
+    <div class="sort-info" id="sort-info">
+      排序方式<br><b id="sort-label">难度</b><span id="sort-dir">↓</span>
     </div>
     <div class="spacer"></div>
     <div class="res-status" id="res-status">资源: 未加载</div>
@@ -239,6 +246,7 @@
           <div class="cell" data-diff="IN"><span class="num">-</span><span class="nm">IN</span></div>
           <div class="cell" data-diff="AT"><span class="num">-</span><span class="nm">AT</span></div>
           <div class="cell" data-diff="SP" style="display:none"><span class="num">-</span><span class="nm">SP</span></div>
+          <div class="cell" data-diff="L" style="display:none"><span class="num">-</span><span class="nm">Legacy</span></div>
         </div>
         <div class="mirror-tag" id="mirror-tag">Mirror</div>
         <div class="best-info" id="best-info">
@@ -270,12 +278,22 @@
       <span>背景曲绘虚化</span>
       <input id="bg-cover-toggle" type="checkbox" style="width:18px;height:18px;">
     </div>
+    <div style="font-size:13px;color:#bbb;margin:16px 0 4px;display:flex;align-items:center;justify-content:space-between;">
+      <span>Auto 自动游玩（仅对下一局生效）</span>
+      <input id="auto-play-toggle" type="checkbox" style="width:18px;height:18px;">
+    </div>
+    <div style="font-size:13px;color:#bbb;margin:16px 0 4px;display:flex;align-items:center;justify-content:space-between;">
+      <span>AP / FC 指示器（判定线）</span>
+      <input id="apfc-indicator-toggle" type="checkbox" style="width:18px;height:18px;">
+    </div>
 
-    <button class="btn btn-primary" id="settings-close" style="margin-top:18px;">关闭</button>
+    <button class="btn btn-secondary" id="clear-cache-btn" style="margin-top:12px;">
+      清除谱面/资源缓存（保留成绩）
+    </button>
+    <button class="btn btn-primary" id="settings-close" style="margin-top:12px;">关闭</button>
   </div>
 </div>
 
-<!-- ========== 游玩界面 ========== -->
 <div id="game-screen">
   <div id="game-bg"></div>
   <canvas id="game-canvas"></canvas>
@@ -299,16 +317,17 @@
       <h3>已暂停</h3>
       <button class="btn btn-primary" id="resume-btn">继续</button>
       <button class="btn btn-secondary" id="restart-btn">重新开始</button>
-      <button class="btn btn-secondary" id="auto-btn">Auto: 关</button>
       <button class="btn btn-secondary" id="quit-btn">退出选歌</button>
     </div>
   </div>
 </div>
 
-<!-- ========== 结算 ========== -->
+<div id="loading-overlay" aria-live="polite"><div class="loading-card"><div class="loading-mark"></div><div class="loading-title">LOADING</div><div class="loading-sub">PREPARING CHART</div></div></div>
+
 <div id="result-modal">
   <div class="result-card">
-    <h2>游玩结果</h2>
+    <h2>RESULT</h2>
+    <div id="result-song" style="font-size:13px;color:#aaa;letter-spacing:1px;margin:0 0 10px;"></div>
     <div class="rank-big" id="result-rank">φ</div>
     <div class="result-stats">
       分数 <b id="result-score">1000000</b><br>
@@ -327,11 +346,10 @@
 /* ============================================================
    0. 配置
    ============================================================ */
+const PROJECT_BASE_URL = 'https://zhangruize12.github.io/project4/';
+const PROJECT_CHARTS_URL = PROJECT_BASE_URL + 'charts/';
 const DEFAULT_RES_ZIP_URLS = [
-  './assets/DefaultResourcePackage.zip',
-  './DefaultResourcePackage.zip',
-  './assets/DefaultResourcePackage.ZIP',
-  './resources/DefaultResourcePackage.zip'
+  PROJECT_BASE_URL + 'assets/DefaultResourcePackage.zip'
 ];
 
 const FALLBACK_ASSET_URLS = {
@@ -353,24 +371,13 @@ const FALLBACK_AUDIO_URLS = {
   flick: ['./assets/flick.mp3', './assets/flick.ogg']
 };
 
-/* speed=10 时每秒移动 720 逻辑像素：
-   buildFloorTables 中 normalized = raw / 5.0，
-   speed=10 时 normalized=2，BASE_PPS=360 -> 720 */
+const FLOW_SPEED_MULTIPLIER = 2; // 全局流速倍率；判定线与音符共用同一速度积分
 const BASE_PPS = 360;
-
-const DEFAULT_LINE_LENGTH = 2000;
-
-/* 音符纹理参考像素比例 */
+const DEFAULT_LINE_LENGTH = 2000; // 保留原始默认判定线长度
 const NOTE_REF_H = 160;
 const NOTE_MH_DRAW_H = 44;
 const DEFAULT_NOTE_SCALE = 0.1;
-
-/* Hold 图集默认头/尾高度（原图像素） */
-const ASSET_META = {
-  holdAtlas: [50, 50],
-  holdAtlasMH: [50, 110]
-};
-
+const ASSET_META = { holdAtlas: [50, 50], holdAtlasMH: [50, 110] };
 const HIT_FX_DRAW_SIZE = 256;
 
 /* ============================================================
@@ -386,9 +393,7 @@ function openDB(){
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if(!db.objectStoreNames.contains('files')){
-        db.createObjectStore('files');
-      }
+      if(!db.objectStoreNames.contains('files')) db.createObjectStore('files');
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -402,23 +407,15 @@ async function cachePut(key, blobOrFile){
     let payload;
     if(blobOrFile && typeof blobOrFile.arrayBuffer === 'function'){
       const data = await blobOrFile.arrayBuffer();
-      payload = {
-        name: blobOrFile.name || '',
-        type: blobOrFile.type || 'application/octet-stream',
-        data
-      };
-    }else{
-      payload = blobOrFile;
-    }
+      payload = { name: blobOrFile.name || '', type: blobOrFile.type || 'application/octet-stream', data };
+    }else payload = blobOrFile;
     await new Promise((res, rej) => {
       const tx = db.transaction('files', 'readwrite');
       tx.objectStore('files').put(payload, key);
       tx.oncomplete = res;
       tx.onerror = () => rej(tx.error);
     });
-  }catch(e){
-    console.warn('cachePut failed:', key, e);
-  }
+  }catch(e){ console.warn('cachePut failed:', key, e); }
 }
 
 async function cacheGetBlob(key){
@@ -436,9 +433,7 @@ async function cacheGetBlob(key){
       return new Blob([payload.data], { type: payload.type || 'application/octet-stream' });
     }
     return null;
-  }catch(e){
-    return null;
-  }
+  }catch(e){ return null; }
 }
 
 async function cacheKeys(){
@@ -450,29 +445,21 @@ async function cacheKeys(){
       req.onsuccess = () => res(req.result || []);
       req.onerror = () => rej(req.error);
     });
-  }catch(e){
-    return [];
-  }
+  }catch(e){ return []; }
 }
 
 /* ============================================================
    2. 资源系统
    ============================================================ */
 const ASSETS = {
-  click: null, click_mh: null,
-  drag: null,  drag_mh: null,
-  flick: null, flick_mh: null,
-  hold: null,  hold_mh: null,
-  hit_fx: null
+  click:null, click_mh:null, drag:null, drag_mh:null,
+  flick:null, flick_mh:null, hold:null, hold_mh:null, hit_fx:null
 };
 const ASSET_ASPECT = {};
-
 let audioCtx = null;
-const SFX_BUFFERS = { click: null, drag: null, flick: null };
-const SFX_HTML_POOLS = { click: [], drag: [], flick: [] };
-
-let HIT_FX_TINTED = null;
-let HIT_FX_TINTED_GOOD = null;
+const SFX_BUFFERS = { click:null, drag:null, flick:null };
+const SFX_HTML_POOLS = { click:[], drag:[], flick:[] };
+let HIT_FX_TINTED = null, HIT_FX_TINTED_GOOD = null;
 const HIT_FX_COLS = 5, HIT_FX_ROWS = 6;
 
 function ensureAudioContext(){
@@ -480,9 +467,7 @@ function ensureAudioContext(){
     const AC = window.AudioContext || window.webkitAudioContext;
     if(AC) audioCtx = new AC();
   }
-  if(audioCtx && audioCtx.state === 'suspended'){
-    audioCtx.resume().catch(()=>{});
-  }
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
   return audioCtx;
 }
 
@@ -502,13 +487,11 @@ function tintHitFx(img, color){
     g.fillStyle = color || '#ffdf6b';
     g.fillRect(0, 0, c.width, c.height);
     return c;
-  }catch(e){
-    return img;
-  }
+  }catch(e){ return img; }
 }
 
 function loadImageUrl(key, url){
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const img = new Image();
     img.onload = () => {
       ASSETS[key] = img;
@@ -517,7 +500,7 @@ function loadImageUrl(key, url){
       ASSET_ASPECT[key] = w / h;
       if(key === 'hit_fx'){
         HIT_FX_TINTED = tintHitFx(img, '#ffdf6b');
-        HIT_FX_TINTED_GOOD = tintHitFx(img, '#4fc3f7');
+        HIT_FX_TINTED_GOOD = tintHitFx(img, '#9ed5f3');
       }
       resolve(true);
     };
@@ -530,8 +513,7 @@ function setupHtmlAudioPool(key, url){
   try{
     for(let i=0;i<4;i++){
       const a = new Audio(url);
-      a.preload = 'auto';
-      a.volume = 0.8;
+      a.preload = 'auto'; a.volume = 0.8;
       a.playsInline = true;
       a.setAttribute('playsinline', '');
       a.setAttribute('webkit-playsinline', '');
@@ -546,85 +528,60 @@ function playHtmlSfx(key){
   try{
     const a = pool[Math.floor(Math.random() * pool.length)];
     a.currentTime = 0;
-    const p = a.play();
-    if(p && p.catch) p.catch(()=>{});
+    const p = a.play(); if(p && p.catch) p.catch(()=>{});
     return true;
-  }catch(e){
-    return false;
-  }
+  }catch(e){ return false; }
 }
 
 async function loadAudioBufferFromUrl(key, url){
   try{
     const resp = await fetch(url);
     if(!resp.ok) return false;
-
     setupHtmlAudioPool(key, url);
-
     const buf = await resp.arrayBuffer();
     const ctxA = ensureAudioContext();
     if(ctxA){
       try{
         const decoded = await ctxA.decodeAudioData(buf.slice(0));
         SFX_BUFFERS[key] = decoded;
-      }catch(e){
-        console.warn('decode failed, use HTMLAudio fallback:', key, url);
-      }
+      }catch(e){ console.warn('decode failed, use HTMLAudio fallback:', key, url); }
     }
     return true;
-  }catch(e){
-    console.warn('load sfx url failed:', key, url, e);
-    return false;
-  }
+  }catch(e){ console.warn('load sfx url failed:', key, url, e); return false; }
 }
 
 async function loadAudioBufferFromBlob(key, blob){
   try{
     const url = URL.createObjectURL(blob);
     setupHtmlAudioPool(key, url);
-
     const ctxA = ensureAudioContext();
     if(ctxA){
       try{
         const buf = await blob.arrayBuffer();
         const decoded = await ctxA.decodeAudioData(buf.slice(0));
         SFX_BUFFERS[key] = decoded;
-      }catch(e){
-        console.warn('decode blob failed, use HTMLAudio fallback:', key, e);
-      }
+      }catch(e){ console.warn('decode blob failed, use HTMLAudio fallback:', key, e); }
     }
     return true;
-  }catch(e){
-    console.warn('load sfx blob failed:', key, e);
-    return false;
-  }
+  }catch(e){ console.warn('load sfx blob failed:', key, e); return false; }
 }
 
 function playSfx(type){
   const ctxA = ensureAudioContext();
-  if(ctxA && ctxA.state === 'suspended'){
-    ctxA.resume().catch(()=>{});
-  }
-
+  if(ctxA && ctxA.state === 'suspended') ctxA.resume().catch(()=>{});
   const buf = SFX_BUFFERS[type] || SFX_BUFFERS.click;
   if(ctxA && buf){
     try{
       const src = ctxA.createBufferSource();
       src.buffer = buf;
-      const gain = ctxA.createGain();
-      gain.gain.value = 0.8;
+      const gain = ctxA.createGain(); gain.gain.value = 0.8;
       src.connect(gain).connect(ctxA.destination);
-      if(ctxA.state === 'running'){
-        src.start(0);
-      }else{
-        ctxA.resume().then(() => src.start(0)).catch(()=>{});
-      }
+      if(ctxA.state === 'running') src.start(0);
+      else ctxA.resume().then(()=>src.start(0)).catch(()=>{});
       return;
     }catch(e){}
   }
-
   if(playHtmlSfx(type)) return;
-
   if(ctxA){
     try{
       const osc = ctxA.createOscillator();
@@ -634,15 +591,12 @@ function playSfx(type){
       gain.gain.setValueAtTime(0.12, ctxA.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctxA.currentTime + 0.06);
       osc.connect(gain).connect(ctxA.destination);
-      osc.start();
-      osc.stop(ctxA.currentTime + 0.065);
+      osc.start(); osc.stop(ctxA.currentTime + 0.065);
     }catch(e){}
   }
 }
 
-function normalizeZipName(path){
-  return path.split('/').pop().toLowerCase();
-}
+function normalizeZipName(path){ return path.split('/').pop().toLowerCase(); }
 
 function parseAssetMetaFromYml(text){
   if(!text) return;
@@ -654,28 +608,19 @@ function parseAssetMetaFromYml(text){
 
 async function loadResourcesFromZip(zip){
   const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
-
   const ymlName = names.find(n => /(^|\/)info\.ya?ml$/i.test(n));
   if(ymlName){
-    try{
-      const ymlText = await zip.files[ymlName].async('string');
-      parseAssetMetaFromYml(ymlText);
-    }catch(e){}
+    try{ parseAssetMetaFromYml(await zip.files[ymlName].async('string')); }catch(e){}
   }
-
   const imgKeys = ['click','click_mh','drag','drag_mh','flick','flick_mh','hold','hold_mh','hit_fx'];
   let loadedCount = 0;
-
   for(const key of imgKeys){
-    const target = `${key}.png`;
-    const hit = names.find(n => normalizeZipName(n) === target);
+    const hit = names.find(n => normalizeZipName(n) === `${key}.png`);
     if(!hit) continue;
     const blob = await zip.files[hit].async('blob');
     const url = URL.createObjectURL(blob);
-    const ok = await loadImageUrl(key, url);
-    if(ok) loadedCount++;
+    if(await loadImageUrl(key, url)) loadedCount++;
   }
-
   for(const key of ['click','drag','flick']){
     const mp3 = names.find(n => normalizeZipName(n) === `${key}.mp3`);
     const ogg = names.find(n => normalizeZipName(n) === `${key}.ogg`);
@@ -684,11 +629,7 @@ async function loadResourcesFromZip(zip){
     const blob = await zip.files[hit].async('blob');
     await loadAudioBufferFromBlob(key, blob);
   }
-
-  if(loadedCount > 0){
-    updateResStatus('资源包已加载');
-    return true;
-  }
+  if(loadedCount > 0){ updateResStatus('资源包已加载'); return true; }
   return false;
 }
 
@@ -697,8 +638,7 @@ async function loadBulkFallbackResources(){
   for(const [key, urls] of Object.entries(FALLBACK_ASSET_URLS)){
     if(key === 'avatar'){
       for(const u of urls){
-        const ok = await loadImageUrl('avatar', u);
-        if(ok){
+        if(await loadImageUrl('avatar', u)){
           const el = document.getElementById('rks-avatar');
           el.textContent = '';
           el.style.backgroundImage = `url(${u})`;
@@ -707,61 +647,42 @@ async function loadBulkFallbackResources(){
       }
       continue;
     }
-    for(const u of urls){
-      const ok = await loadImageUrl(key, u);
-      if(ok){ loaded++; break; }
-    }
+    for(const u of urls){ if(await loadImageUrl(key, u)){ loaded++; break; } }
   }
   for(const [key, urls] of Object.entries(FALLBACK_AUDIO_URLS)){
-    for(const u of urls){
-      const ok = await loadAudioBufferFromUrl(key, u);
-      if(ok) break;
-    }
+    for(const u of urls){ if(await loadAudioBufferFromUrl(key, u)) break; }
   }
-  if(loaded > 0){
-    updateResStatus('散装资源已加载');
-    return true;
-  }
+  if(loaded > 0){ updateResStatus('散装资源已加载'); return true; }
   return false;
 }
 
 async function loadDefaultResources(){
-  if(location.protocol !== 'file:' && window.JSZip){
+  if(window.JSZip){
     for(const url of DEFAULT_RES_ZIP_URLS){
       try{
         const resp = await fetch(url);
         if(resp.ok){
           const buf = await resp.arrayBuffer();
-
-          // 缓存默认资源包
           try{
             const zipBlob = new Blob([buf], { type: 'application/zip' });
             await cachePut('res_zip_default.zip', zipBlob);
           }catch(e){}
-
           const zip = await JSZip.loadAsync(buf);
-          const ok = await loadResourcesFromZip(zip);
-          if(ok) return;
+          if(await loadResourcesFromZip(zip)) return;
         }
       }catch(e){}
     }
   }
-  const bulkOk = await loadBulkFallbackResources();
-  if(bulkOk) return;
-
+  if(await loadBulkFallbackResources()) return;
   if(location.protocol === 'file:'){
     updateResStatus('file://需手动导入zip');
     toast('本地 file:// 请点顶部「导入资源包」选 zip');
-  }else{
-    updateResStatus('默认绘制(未找到zip)');
-  }
+  }else updateResStatus('默认绘制(未找到zip)');
 }
 
 document.getElementById('btn-res').onclick = () => {
   const inp = document.createElement('input');
-  inp.type = 'file';
-  inp.accept = '.zip,.png,.ogg,.mp3';
-  inp.multiple = true;
+  inp.type = 'file'; inp.accept = '.zip,.png,.ogg,.mp3'; inp.multiple = true;
   inp.onchange = async () => {
     const files = Array.from(inp.files);
     const zipFile = files.find(f => f.name.toLowerCase().endsWith('.zip'));
@@ -772,9 +693,7 @@ document.getElementById('btn-res').onclick = () => {
         if(ok){
           await cachePut('res_zip_' + zipFile.name, zipFile);
           toast('资源包导入成功');
-        }else{
-          toast('zip 内未找到有效图片');
-        }
+        }else toast('zip 内未找到有效图片');
       }catch(e){ toast('资源包解压失败'); }
       return;
     }
@@ -783,19 +702,14 @@ document.getElementById('btn-res').onclick = () => {
       const bn = f.name.toLowerCase();
       const key = bn.replace(/\.(png|ogg|mp3)$/, '');
       if(bn.endsWith('.png') && key in ASSETS){
-        const url = URL.createObjectURL(f);
-        if(await loadImageUrl(key, url)) loaded++;
+        if(await loadImageUrl(key, URL.createObjectURL(f))) loaded++;
       }else if((bn.endsWith('.ogg') || bn.endsWith('.mp3')) &&
                (key === 'click' || key === 'drag' || key === 'flick')){
         await loadAudioBufferFromBlob(key, f);
       }
     }
-    if(loaded > 0){
-      updateResStatus('散装资源已手动导入');
-      toast('散装资源导入成功');
-    }else{
-      toast('未识别到有效资源文件');
-    }
+    if(loaded > 0){ updateResStatus('散装资源已手动导入'); toast('散装资源导入成功'); }
+    else toast('未识别到有效资源文件');
   };
   inp.click();
 };
@@ -806,13 +720,11 @@ window.addEventListener('drop', async e => {
   const files = Array.from(e.dataTransfer.files || []);
   for(const f of files){
     const bn = f.name.toLowerCase();
-    if(bn.endsWith('.pez')){
-      await importPez(f);
-    }else if(bn.endsWith('.zip') && window.JSZip){
+    if(bn.endsWith('.pez')) await importPez(f);
+    else if(bn.endsWith('.zip') && window.JSZip){
       try{
         const zip = await JSZip.loadAsync(f);
-        const ok = await loadResourcesFromZip(zip);
-        if(ok){
+        if(await loadResourcesFromZip(zip)){
           await cachePut('res_zip_' + f.name, f);
           toast('拖入资源包加载成功');
         }
@@ -824,13 +736,30 @@ window.addEventListener('drop', async e => {
 /* ============================================================
    3. 全局状态
    ============================================================ */
+function readStoredJSON(key, fallback){
+  try{
+    const raw = localStorage.getItem(key);
+    if(raw == null || raw === '') return fallback;
+    const value = JSON.parse(raw);
+    return value && typeof value === 'object' ? value : fallback;
+  }catch(e){
+    console.warn('Ignoring invalid localStorage value:', key, e);
+    return fallback;
+  }
+}
+
 const S = {
   songs: [],
   current: null,
   diff: 'EZ',
   mirror: false,
-  autoPlay: false,
-  records: JSON.parse(localStorage.getItem('pgr_records') || '{}'),
+  autoPlay: localStorage.getItem('pgr_auto_play') === '1',
+  autoPlayLocked: false,
+  showAPFC: localStorage.getItem('pgr_show_apfc') !== '0',
+  records: readStoredJSON('pgr_records', {}),
+
+  sortBy: localStorage.getItem('pgr_sort_by') || 'diff',
+  sortAsc: localStorage.getItem('pgr_sort_asc') === '1',
 
   playing: false, paused: false,
   audio: null,
@@ -849,8 +778,8 @@ const S = {
   hitEffects: [],
   activePointers: new Map(),
 
-  // 性能游标
   missCursor: 0,
+  missQueue: [],
   autoCursor: 0,
   holdingNotes: [],
   _lastScoreText: '',
@@ -873,21 +802,27 @@ const S = {
   })(),
 };
 
+// Ignore malformed individual records so one bad entry cannot break RKS sorting.
+for(const [key, value] of Object.entries(S.records)){
+  if(!value || typeof value !== 'object' || !Number.isFinite(Number(value.rks))){
+    delete S.records[key];
+  }
+}
+
 let previewAudio = null;
 let previewSongId = null;
 let previewTimer = null;
 
-/* 常规模式判定区间（非课题模式） */
 const JUDGE = { PERFECT: 0.080, GOOD: 0.160, BAD: 0.180 };
 
-const DIFF_COLOR = { EZ:'#2ecc71', HD:'#3498db', IN:'#e74c3c', AT:'#808080', SP:'#f1c40f' };
-const DIFF_ORDER = ['EZ','HD','IN','AT','SP'];
-const DEFAULT_CONST = { EZ:6, HD:10, IN:16, AT:16, SP:16 };
-const CANVAS_W = 1350, CANVAS_H = 900;
-
+const DIFF_COLOR = { EZ:'#2ecc71', HD:'#3498db', IN:'#e74c3c', AT:'#808080', SP:'#f1c40f', L:'#a55eea' };
+const DIFF_ORDER = ['EZ','HD','IN','AT','SP','L'];
+const DEFAULT_CONST = { EZ:6, HD:10, IN:16, AT:16, SP:0, L:13 };
+let CANVAS_W = 1350; const CANVAS_H = 900;
 const RANK_VALUE = { F:0, C:1, B:2, A:3, S:4, V:5, blueV:6, phi:7 };
 
-function fmtLevel(lv){
+function fmtLevel(lv, code){
+  if(code === 'SP' && (!lv || Number(lv) <= 0)) return '?';
   const n = Number(lv);
   if(!Number.isFinite(n)) return '?';
   return String(Math.floor(n));
@@ -931,17 +866,11 @@ function shouldUpdateRank(oldRank, newRank){
 }
 
 /* ============================================================
-   4. 选歌预览（无进度条 UI）
+   4. 选歌预览
    ============================================================ */
 function stopPreview(){
-  if(previewTimer){
-    clearInterval(previewTimer);
-    previewTimer = null;
-  }
-  if(previewAudio){
-    try{ previewAudio.pause(); }catch(e){}
-    previewAudio = null;
-  }
+  if(previewTimer){ clearInterval(previewTimer); previewTimer = null; }
+  if(previewAudio){ try{ previewAudio.pause(); }catch(e){} previewAudio = null; }
   previewSongId = null;
 }
 
@@ -950,30 +879,21 @@ function startPreview(song){
   const start = Number.isFinite(song.previewStart) ? Math.max(0, song.previewStart) : 0;
   const end = (Number.isFinite(song.previewEnd) && song.previewEnd > start)
     ? song.previewEnd : start + 15;
-
-  if(previewAudio && previewSongId === song.id && !previewAudio.paused){
-    return;
-  }
+  if(previewAudio && previewSongId === song.id && !previewAudio.paused) return;
   stopPreview();
-
   previewSongId = song.id;
   previewAudio = new Audio(song.audioUrl);
-  previewAudio.preload = 'auto';
-  previewAudio.volume = 0.65;
+  previewAudio.preload = 'auto'; previewAudio.volume = 0.65;
   previewAudio.playsInline = true;
   previewAudio.setAttribute('playsinline', '');
   previewAudio.setAttribute('webkit-playsinline', '');
-
   const tryPlay = () => {
     if(!previewAudio) return;
     try{ previewAudio.currentTime = start; }catch(e){}
     previewAudio.play().catch(()=>{});
   };
-
   previewAudio.addEventListener('loadedmetadata', tryPlay);
-  previewAudio.load();
-  tryPlay();
-
+  previewAudio.load(); tryPlay();
   previewTimer = setInterval(() => {
     if(!previewAudio || !S.current || S.current.id !== previewSongId) return;
     const t = previewAudio.currentTime || 0;
@@ -1049,24 +969,36 @@ function toBeat(v){
 }
 
 function beatToSec(beat, bpmSegs){
+  const target = Number(beat);
+  if(!Number.isFinite(target)) return 0;
+  if(!Array.isArray(bpmSegs) || !bpmSegs.length) return target * 0.5;
+
+  // RPE BPM segments are sorted and begin at beat 0 after parseRPE normalization.
+  // Extrapolate with the first BPM for negative/pre-first-segment beats.
   let sec = 0;
-  for(let i=0;i<bpmSegs.length;i++){
+  let prevBeat = 0;
+  let prevBpm = bpmSegs[0].bpm;
+
+  if(target < 0) return target * 60 / prevBpm;
+
+  for(let i = 0; i < bpmSegs.length; i++){
     const seg = bpmSegs[i];
-    const nextBeat = i+1 < bpmSegs.length ? bpmSegs[i+1].beat : Infinity;
-    if(beat <= seg.beat) break;
-    const endBeat = Math.min(beat, nextBeat);
-    if(endBeat > seg.beat){
-      sec += (endBeat - seg.beat) * 60 / seg.bpm;
-    }
-    if(beat <= nextBeat) break;
+    const nextBeat = i + 1 < bpmSegs.length ? bpmSegs[i + 1].beat : Infinity;
+    if(target <= seg.beat) break;
+
+    const from = Math.max(prevBeat, seg.beat);
+    const to = Math.min(target, nextBeat);
+    if(to > from) sec += (to - from) * 60 / seg.bpm;
+
+    if(target <= nextBeat) return sec;
+    prevBeat = nextBeat;
+    prevBpm = seg.bpm;
   }
   return sec;
 }
 
-/* 事件求值：二分查找，事件已预计算 startSec/endSec */
 function evalTrack(events, timeSec, bpmSegs, defaultVal = 0, beforeFirst = 0){
   if(!events || !events.length) return defaultVal;
-
   const st0 = events[0].startSec ?? beatToSec(events[0].startTime, bpmSegs);
   if(timeSec < st0) return beforeFirst;
 
@@ -1075,25 +1007,18 @@ function evalTrack(events, timeSec, bpmSegs, defaultVal = 0, beforeFirst = 0){
     const mid = (lo + hi) >> 1;
     const ev = events[mid];
     const st = ev.startSec ?? beatToSec(ev.startTime, bpmSegs);
-    if(st <= timeSec){
-      idx = mid;
-      lo = mid + 1;
-    }else{
-      hi = mid - 1;
-    }
+    if(st <= timeSec){ idx = mid; lo = mid + 1; } else hi = mid - 1;
   }
   if(idx < 0) return beforeFirst;
 
   const ev = events[idx];
   const st = ev.startSec ?? beatToSec(ev.startTime, bpmSegs);
   const et = ev.endSec ?? beatToSec(ev.endTime, bpmSegs);
-
   if(timeSec >= et) return ev.end;
 
   const span = et - st;
   let p = span <= 0 ? 1 : (timeSec - st) / span;
-  const el = ev.easingLeft ?? 0;
-  const er = ev.easingRight ?? 1;
+  const el = ev.easingLeft ?? 0, er = ev.easingRight ?? 1;
   const ep = el + (er - el) * p;
 
   if(ev.bezier === 1 && ev.bezierPoints && ev.bezierPoints.length >= 4){
@@ -1122,12 +1047,23 @@ function normalizeEvent(ev){
 
 function parseRPE(json){
   const meta = json.META || {};
-  let bpmList = (json.BPMList || []).map(b => ({
+  const rawBpmList = (json.BPMList || []).map(b => ({
     beat: toBeat(b.startTime),
-    bpm: Number(b.bpm) || 120
-  }));
+    bpm: Number(b.bpm)
+  })).filter(b => Number.isFinite(b.beat) && Number.isFinite(b.bpm) && b.bpm > 0)
+    .sort((a,b)=>a.beat-b.beat);
+
+  // Keep the last BPM entry at an identical beat; zero/negative BPM would
+  // otherwise produce infinities or reverse the chart clock.
+  const bpmList = [];
+  for(const seg of rawBpmList){
+    if(bpmList.length && Math.abs(bpmList[bpmList.length - 1].beat - seg.beat) < 1e-9){
+      bpmList[bpmList.length - 1] = seg;
+    }else{
+      bpmList.push(seg);
+    }
+  }
   if(!bpmList.length) bpmList.push({beat:0, bpm:120});
-  bpmList.sort((a,b)=>a.beat-b.beat);
   if(bpmList[0].beat > 0) bpmList.unshift({beat:0, bpm:bpmList[0].bpm});
 
   const offsetMs = Number(meta.offset) || 0;
@@ -1144,11 +1080,11 @@ function parseRPE(json){
           return ev;
         });
       return {
-        moveX:  clean(layer.moveXEvents),
-        moveY:  clean(layer.moveYEvents),
+        moveX: clean(layer.moveXEvents),
+        moveY: clean(layer.moveYEvents),
         rotate: clean(layer.rotateEvents),
-        alpha:  clean(layer.alphaEvents),
-        speed:  clean(layer.speedEvents),
+        alpha: clean(layer.alphaEvents),
+        speed: clean(layer.speedEvents),
       };
     });
 
@@ -1176,25 +1112,23 @@ function parseRPE(json){
         lineIndex: li,
         startSec: beatToSec(n.startTime, bpmList),
         endSec: beatToSec(n.endTime, bpmList),
-        graded: false,
-        holding: false,
-        holdSource: null,
-        isMulti: false,
+        graded: false, holding: false, holdSource: null, isMulti: false,
       });
     });
   });
   allNotes.sort((a,b)=>a.startSec - b.startSec);
 
-  for(let i=0;i<allNotes.length;i++){
-    const a = allNotes[i];
-    if(a.isFake) continue;
-    for(let j=0;j<allNotes.length;j++){
-      if(i === j || allNotes[j].isFake) continue;
-      if(Math.abs(allNotes[j].startSec - a.startSec) <= 0.025){
-        a.isMulti = true;
-        allNotes[j].isMulti = true;
-      }
+  // Notes are already sorted by startSec. Adjacent non-fake notes within
+  // 25 ms are multi-notes; this preserves the original pairwise semantics
+  // while reducing the check from O(N^2) to O(N).
+  let previousPlayable = null;
+  for(const note of allNotes){
+    if(note.isFake) continue;
+    if(previousPlayable && note.startSec - previousPlayable.startSec <= 0.025){
+      previousPlayable.isMulti = true;
+      note.isMulti = true;
     }
+    previousPlayable = note;
   }
 
   const chart = { meta, bpmList, offsetMs, lines, allNotes, floorTables: [], floorDt: 0.01 };
@@ -1203,54 +1137,39 @@ function parseRPE(json){
 }
 
 /* ============================================================
-   6. 判定线速度、Floor Position 与判定区域
+   6. 判定线、Floor Position、判定区域
    ============================================================ */
 function canvasToLineLocal(px, py, st){
-  const sx = CANVAS_W / 1350;
-  const sy = CANVAS_H / 900;
-
+  const sx = CANVAS_W / 1350, sy = CANVAS_H / 900;
   const wx = (px - CANVAS_W / 2) / sx - st.x;
   const dy = (py - CANVAS_H / 2) / sy + st.y;
-
   const rad = st.rot * Math.PI / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-
+  const cos = Math.cos(rad), sin = Math.sin(rad);
   const localX = wx * cos + dy * sin;
   const localYMathUp = wx * sin - dy * cos;
   return { localX, localYMathUp };
 }
 
-function getBaseNotePxScale(sy){
-  return NOTE_MH_DRAW_H * sy / NOTE_REF_H;
-}
-
-function getNotePxScale(sy, size){
-  return getBaseNotePxScale(sy) * (size || 1) * S.noteScale;
-}
+function getBaseNotePxScale(sy){ return NOTE_MH_DRAW_H * sy / NOTE_REF_H; }
+function getNotePxScale(sy, size){ return getBaseNotePxScale(sy) * (size || 1) * S.noteScale; }
 
 /* 水平 100% 非双押宽度；垂直不限 */
 function pointInNoteJudgeArea(n, pointer, time){
   if(!pointer || !pointer.hasPos) return true;
-
   const st = S.lineStates[n.lineIndex];
   if(!st) return false;
-
   const pt = canvasToLineLocal(pointer.x, pointer.y, st);
   const notePos = getNoteScreenPos(n, st, time);
-
   const sy = CANVAS_H / 900;
   const baseScale = getBaseNotePxScale(sy);
   const nonMhWidth = 989 * baseScale;
   const halfW = nonMhWidth * 0.5;
-
   const dx = Math.abs(pt.localX - notePos.localX);
   return dx <= halfW;
 }
 
 function evalLineSpeedRaw(line, timeSec, bpmSegs){
-  let sum = 0;
-  let has = false;
+  let sum = 0, has = false;
   for(const layer of line.layers){
     if(layer.speed.length){
       const allZero = layer.speed.every(ev => ev.start === 0 && ev.end === 0);
@@ -1259,8 +1178,10 @@ function evalLineSpeedRaw(line, timeSec, bpmSegs){
       sum += evalTrack(layer.speed, timeSec, bpmSegs, 0, 0);
     }
   }
-  if(!has) return 10;
-  return sum;
+  // RPE speedEvents define the judge-line flow; apply the global multiplier
+  // here so notes and the corresponding line motion use the same scaled value.
+  if(!has) return 10 * FLOW_SPEED_MULTIPLIER;
+  return sum * FLOW_SPEED_MULTIPLIER;
 }
 
 function buildFloorTables(chart){
@@ -1268,7 +1189,6 @@ function buildFloorTables(chart){
   const maxT = Math.max(10, maxNoteEnd + 8);
   const dt = chart.floorDt;
   const steps = Math.ceil(maxT / dt) + 2;
-
   chart.floorTables = chart.lines.map(line => {
     const table = new Float32Array(steps);
     let acc = 0;
@@ -1299,14 +1219,11 @@ function evaluateLines(chart, timeSec){
   const states = [];
   for(const line of chart.lines){
     let x = 0, y = 0, rot = 0;
-    let alphaMul = 1;
-    let hasAlpha = false;
-
+    let alphaMul = 1, hasAlpha = false;
     for(const layer of line.layers){
       x += evalTrack(layer.moveX, timeSec, chart.bpmList, 0, 0);
       y += evalTrack(layer.moveY, timeSec, chart.bpmList, 0, 0);
       rot += evalTrack(layer.rotate, timeSec, chart.bpmList, 0, 0);
-
       if(layer.alpha && layer.alpha.length){
         const allZero = layer.alpha.every(ev => ev.start === 0 && ev.end === 0);
         if(!allZero){
@@ -1316,19 +1233,14 @@ function evaluateLines(chart, timeSec){
         }
       }
     }
-
     const alpha = hasAlpha ? alphaMul : 0;
     const rawSpeed = evalLineSpeedRaw(line, timeSec, chart.bpmList);
-
     if(!Number.isFinite(x)) x = 0;
     if(!Number.isFinite(y)) y = 0;
     if(!Number.isFinite(rot)) rot = 0;
-
     states.push({ x, y, rot, alpha, speed: rawSpeed / 10 });
   }
-  if(S.mirror){
-    states.forEach(s => { s.x = -s.x; s.rot = -s.rot; });
-  }
+  if(S.mirror) states.forEach(s => { s.x = -s.x; s.rot = -s.rot; });
   return states;
 }
 
@@ -1341,31 +1253,86 @@ function escapeHtml(s){
   }[c]));
 }
 
+function hasSongChartForDiff(song, diff){
+  return !!(song && song.diffs && Object.prototype.hasOwnProperty.call(song.diffs, diff) && song.diffs[diff]);
+}
+
 function getSongLevelForDiff(song, diff){
-  if(!song || !song.diffs || !song.diffs[diff]) return 0;
+  if(!hasSongChartForDiff(song, diff)) return 0;
+  // SP 是存在的谱面，但等级按 0 处理；不能用等级 0 判断谱面不存在。
+  if(diff === 'SP') return 0;
   const lv = Number(song.diffs[diff].level);
   return Number.isFinite(lv) ? lv : 0;
 }
 
-function sortSongsByCurrentDiff(){
+function getSongScoreForDiff(song, diff){
+  if(!hasSongChartForDiff(song, diff)) return 0;
+  const rec = S.records && S.records[`${song.id}_${diff}`];
+  if(!rec) return 0;
+  const raw = rec.score != null ? Number(rec.score) : Number(rec.acc || 0) * 10000;
+  return Number.isFinite(raw) ? raw : 0;
+}
+
+function sortSongs(){
+  const by = S.sortBy;
+  const asc = S.sortAsc ? 1 : -1;
+  const nameCompare = (a,b) =>
+    String(a.name || '').toLocaleLowerCase().localeCompare(String(b.name || '').toLocaleLowerCase());
+
   S.songs.sort((a, b) => {
-    const la = getSongLevelForDiff(a, S.diff);
-    const lb = getSongLevelForDiff(b, S.diff);
-    if (lb !== la) return lb - la;
-    return String(a.name || '').localeCompare(String(b.name || ''));
+    if(by === 'name') return nameCompare(a,b) * asc;
+
+    const aHas = hasSongChartForDiff(a, S.diff);
+    const bHas = hasSongChartForDiff(b, S.diff);
+
+    if(by === 'score'){
+      const scoreDiff = (getSongScoreForDiff(a, S.diff) - getSongScoreForDiff(b, S.diff)) * asc;
+      if(scoreDiff) return scoreDiff;
+
+      // 成绩相同（包括双方都没有成绩、都按 0 分处理）时，
+      // 当前难度确实存在的谱面必须连续排在一起。
+      if(aHas !== bHas) return aHas ? -1 : 1;
+
+      // 已存在的谱面按难度等级从高到低；SP 等级固定为 0。
+      if(aHas && bHas){
+        const levelDiff = getSongLevelForDiff(b, S.diff) - getSongLevelForDiff(a, S.diff);
+        if(levelDiff) return levelDiff;
+      }
+      return nameCompare(a,b);
+    }
+
+    if(aHas !== bHas) return aHas ? -1 : 1;
+    if(aHas && bHas){
+      const levelDiff = (getSongLevelForDiff(a, S.diff) - getSongLevelForDiff(b, S.diff)) * asc;
+      if(levelDiff) return levelDiff;
+    }
+    return nameCompare(a,b);
   });
 }
 
-function buildRowTagHtml(song, isSelected){
-  const diff = song.diffs && song.diffs[S.diff];
-  if(!diff) return '<span class="diff-tag"></span>';
+function updateSortUI(){
+  const label = document.getElementById('sort-label');
+  const dir = document.getElementById('sort-dir');
+  if(label){
+    label.textContent = S.sortBy === 'name' ? '名称' : S.sortBy === 'score' ? '成绩' : '难度';
+  }
+  if(dir) dir.textContent = S.sortAsc ? '↑' : '↓';
+}
 
-  const lv = fmtLevel(diff.level);
+function buildRowTagInner(song, isSelected){
+  const diff = song.diffs && song.diffs[S.diff];
+  if(!diff) return '';
+  const lv = fmtLevel(diff.level, S.diff);
   if(isSelected){
     const color = DIFF_COLOR[S.diff] || '#fff';
-    return `<span class="diff-tag"><span class="lv">${lv}</span><span class="nm" style="color:${color}">${S.diff}</span></span>`;
+    const diffLabel = S.diff === 'L' ? 'Legacy' : S.diff;
+    return `<span class="lv">${lv}</span><span class="nm ${S.diff === 'L' ? 'legacy-label' : ''}" style="color:${color}">${diffLabel}</span>`;
   }
-  return `<span class="diff-tag">${lv}</span>`;
+  return `<span class="lv">${lv}</span>`;
+}
+
+function buildRowTagHtml(song, isSelected){
+  return `<span class="diff-tag">${buildRowTagInner(song, isSelected)}</span>`;
 }
 
 function updateListPadding(){
@@ -1391,14 +1358,19 @@ function centerRowInList(song){
   list.scrollTop += rowCenter - listCenter;
 }
 
-function renderSongList(){
+function renderSongList(options = {}){
   const list = document.getElementById('song-list');
+  if(!list) return;
+
   if(!S.songs.length){
-    list.innerHTML = '<div class="empty">点击顶部「导入谱面」加载 .pez；<br>或把 .pez 放到 charts/ 目录；<br>默认资源包放 assets/DefaultResourcePackage.zip</div>';
+    list.innerHTML = '<div class="empty">正在从 zhangruize12.github.io/project4/charts/ 加载谱面；<br>也可以点击顶部「导入谱面」加载 .pez</div>';
     updateListPadding();
+    updateSortUI();
     return;
   }
-  sortSongsByCurrentDiff();
+
+  const prevScroll = list.scrollTop;
+  sortSongs();
   list.innerHTML = '';
   S.songs.forEach((song, idx) => {
     const row = document.createElement('div');
@@ -1415,11 +1387,17 @@ function renderSongList(){
     list.appendChild(row);
   });
   updateListPadding();
-  if(S.current) centerRowInList(S.current);
+  if(options.center !== false && S.current){
+    requestAnimationFrame(() => centerRowInList(S.current));
+  }else{
+    list.scrollTop = prevScroll;
+  }
+  updateSortUI();
 }
 
 function refreshRowSelection(){
   const list = document.getElementById('song-list');
+  if(!list) return;
   const rows = list.querySelectorAll('.song-row');
   rows.forEach((row, idx) => {
     const song = S.songs[idx];
@@ -1427,18 +1405,7 @@ function refreshRowSelection(){
     const isSel = song === S.current;
     row.classList.toggle('selected', isSel);
     const tag = row.querySelector('.diff-tag');
-    if(tag){
-      const diff = song.diffs && song.diffs[S.diff];
-      if(!diff){
-        tag.innerHTML = '';
-      }else if(isSel){
-        const lv = fmtLevel(diff.level);
-        const color = DIFF_COLOR[S.diff] || '#fff';
-        tag.innerHTML = `<span class="lv">${lv}</span><span class="nm" style="color:${color}">${S.diff}</span>`;
-      }else{
-        tag.textContent = fmtLevel(diff.level);
-      }
-    }
+    if(tag) tag.innerHTML = buildRowTagInner(song, isSel);
   });
 }
 
@@ -1448,23 +1415,19 @@ function refreshRowSelection(){
   let startY = 0;
   let startScroll = 0;
   let moved = false;
-  let downIdx = -1;
+  let downSong = null;
 
   function selectByCenter(){
     if(!S.songs.length) return;
     const listRect = listEl.getBoundingClientRect();
     const listCenter = (listRect.top + listRect.bottom) / 2;
     const rows = listEl.querySelectorAll('.song-row');
-    let bestIdx = -1;
-    let bestDist = Infinity;
+    let bestIdx = -1, bestDist = Infinity;
     rows.forEach((row, idx) => {
       const r = row.getBoundingClientRect();
       const c = (r.top + r.bottom) / 2;
       const d = Math.abs(c - listCenter);
-      if(d < bestDist){
-        bestDist = d;
-        bestIdx = idx;
-      }
+      if(d < bestDist){ bestDist = d; bestIdx = idx; }
     });
     if(bestIdx >= 0 && S.songs[bestIdx] && S.songs[bestIdx] !== S.current){
       selectSong(S.songs[bestIdx], true);
@@ -1478,21 +1441,20 @@ function refreshRowSelection(){
     activeId = e.pointerId;
     startY = e.clientY;
     startScroll = listEl.scrollTop;
+    listDragScrollCompensation = 0;
     moved = false;
     const row = e.target.closest('.song-row');
-    downIdx = row ? Number(row.dataset.idx) : -1;
+    downSong = row ? S.songs[Number(row.dataset.idx)] || null : null;
     try{ listEl.setPointerCapture(e.pointerId); }catch(_){}
   });
 
   listEl.addEventListener('pointermove', (e) => {
     if(activeId !== e.pointerId) return;
     const dy = e.clientY - startY;
-    if(!moved && Math.abs(dy) > 4){
-      moved = true;
-    }
+    if(!moved && Math.abs(dy) > 4) moved = true;
     if(!moved) return;
     e.preventDefault();
-    listEl.scrollTop = startScroll - dy;
+    listEl.scrollTop = startScroll - dy + listDragScrollCompensation;
     selectByCenter();
   }, { passive: false });
 
@@ -1500,18 +1462,18 @@ function refreshRowSelection(){
     if(activeId !== e.pointerId) return;
     activeId = null;
     try{ listEl.releasePointerCapture(e.pointerId); }catch(_){}
-    if(!moved && downIdx >= 0){
-      const song = S.songs[downIdx];
-      if(song){
-        selectSong(song, false);
-        centerRowInList(song);
-      }
+    if(!moved && downSong){
+      const song = downSong;
+      if(song){ selectSong(song, false); centerRowInList(song); }
     }else if(moved && S.current){
+      // 手势结束时将最终选中歌曲精确移动到列表垂直中点。
+      requestAnimationFrame(() => centerRowInList(S.current));
       ensureAudioContext();
       startPreview(S.current);
     }
     moved = false;
-    downIdx = -1;
+    downSong = null;
+    listDragScrollCompensation = 0;
   };
   listEl.addEventListener('pointerup', finish);
   listEl.addEventListener('pointercancel', finish);
@@ -1523,7 +1485,10 @@ function updateDiffStrip(){
     const d = cell.dataset.diff;
     const diff = song && song.diffs[d];
     cell.style.display = diff ? 'flex' : 'none';
-    if(diff) cell.querySelector('.num').textContent = fmtLevel(diff.level);
+    if(diff){
+      cell.querySelector('.num').textContent = fmtLevel(diff.level, d);
+      cell.querySelector('.nm').textContent = d === 'L' ? 'Legacy' : d;
+    }
     cell.classList.toggle('active', d === S.diff);
   });
   document.getElementById('mirror-tag').classList.toggle('on', S.mirror);
@@ -1536,31 +1501,21 @@ function updateBestInfo(){
   if(!scoreEl || !accEl || !rankEl) return;
 
   if(!S.current || !S.diff){
-    scoreEl.textContent = '-------';
-    accEl.textContent = '--.--%';
-    rankEl.textContent = '-';
-    rankEl.style.color = '#777';
-    rankEl.style.opacity = '1';
+    scoreEl.textContent = '-------'; accEl.textContent = '--.--%';
+    rankEl.textContent = '-'; rankEl.style.color = '#777'; rankEl.style.opacity = '1';
     return;
   }
 
-  const key = `${S.current.id}_${S.diff}`;
-  const rec = S.records[key];
+  const rec = S.records[`${S.current.id}_${S.diff}`];
   if(!rec){
-    scoreEl.textContent = '-------';
-    accEl.textContent = '--.--%';
-    rankEl.textContent = '-';
-    rankEl.style.color = '#777';
-    rankEl.style.opacity = '1';
+    scoreEl.textContent = '-------'; accEl.textContent = '--.--%';
+    rankEl.textContent = '-'; rankEl.style.color = '#777'; rankEl.style.opacity = '1';
     return;
   }
 
-  const score = (rec.score != null) ? rec.score : Math.round((rec.acc || 0) * 10000);
+  const score = rec.score != null ? rec.score : Math.round((rec.acc || 0) * 10000);
   const acc = Number(rec.acc) || 0;
-  let rk = rec.rank;
-  if(!rk){
-    rk = calcRankKey(score, false);
-  }
+  const rk = rec.rank || calcRankKey(score, false);
 
   scoreEl.textContent = String(score).padStart(7, '0');
   accEl.textContent = acc.toFixed(2) + '%';
@@ -1574,16 +1529,35 @@ function updateStartBtn(){
   document.getElementById('start-btn').disabled = !ok;
 }
 
+function updateJacketArt(song){
+  const frame = document.getElementById('jacket-frame');
+  if(!frame) return;
+  frame.style.aspectRatio = '16 / 10';
+  const cover = song && song.coverUrl ? String(song.coverUrl) : '';
+  frame.style.setProperty('--jacket-image', cover ? `url("${cover.replace(/["\\]/g, '\\$&')}")` : 'none');
+}
+
+let listDragScrollCompensation = 0;
+
 function selectSong(song, fromDrag){
   if(!song) return;
+  const listEl = document.getElementById('song-list');
+  let dragAnchorCenter = null;
+  if(fromDrag && listEl){
+    const oldIdx = S.songs.findIndex(item => item.id === song.id);
+    const oldRow = oldIdx >= 0 ? listEl.querySelector(`.song-row[data-idx="${oldIdx}"]`) : null;
+    if(oldRow){
+      const r = oldRow.getBoundingClientRect();
+      dragAnchorCenter = (r.top + r.bottom) / 2;
+    }
+  }
   const prevDiff = S.diff;
   S.current = song;
   const avail = DIFF_ORDER.filter(d => song.diffs[d]);
   if(!avail.includes(S.diff)) S.diff = avail[0] || 'EZ';
   const diffChanged = S.diff !== prevDiff;
 
-  const frame = document.getElementById('jacket-frame');
-  frame.style.backgroundImage = song.coverUrl ? `url(${song.coverUrl})` : 'none';
+  updateJacketArt(song);
 
   document.getElementById('diff-area').style.display = 'flex';
   updateDiffStrip();
@@ -1591,16 +1565,32 @@ function selectSong(song, fromDrag){
   updateStartBtn();
 
   if(fromDrag){
-    refreshRowSelection();
     if(diffChanged){
-      // 拖动过程中切换难度也立即重新排序并保持当前选中
-      renderSongList();
-      centerRowInList(song);
+      // 重排后保持刚选中的歌曲在屏幕上的位置，防止按住拖动时
+      // 同一手指坐标突然对应到另一首歌。
+      renderSongList({ center: false });
+      if(dragAnchorCenter !== null){
+        requestAnimationFrame(() => {
+          if(S.current !== song || !listEl) return;
+          const newIdx = S.songs.findIndex(item => item.id === song.id);
+          const newRow = newIdx >= 0 ? listEl.querySelector(`.song-row[data-idx="${newIdx}"]`) : null;
+          if(newRow){
+            const r = newRow.getBoundingClientRect();
+            const newCenter = (r.top + r.bottom) / 2;
+            const delta = newCenter - dragAnchorCenter;
+            listEl.scrollTop += delta;
+            listDragScrollCompensation += delta;
+          }
+        });
+      }
+    }else{
+      refreshRowSelection();
     }
+    ensureAudioContext();
+    startPreview(song);
   }else{
     if(diffChanged){
-      renderSongList();
-      centerRowInList(song);
+      renderSongList({ center: true });
     }else{
       refreshRowSelection();
       centerRowInList(song);
@@ -1611,13 +1601,20 @@ function selectSong(song, fromDrag){
 }
 
 function changeDiff(diff){
-  if(!S.current || !S.current.diffs[diff]) return;
+  if(!S.current || !S.current.diffs[diff] || S.diff === diff) return;
+  const selectedSongId = S.current.id;
   S.diff = diff;
   updateDiffStrip();
-  renderSongList();
-  centerRowInList(S.current);
+  // 成绩排序依赖当前难度，难度改变后立即重建列表；始终以当前曲目为锚点，
+  // 避免列表重排后旧索引指向另一首歌。
+  renderSongList({ center: true });
+  const stillSelected = S.songs.find(song => song.id === selectedSongId);
+  if(stillSelected) S.current = stillSelected;
   updateBestInfo();
   updateStartBtn();
+  ensureAudioContext();
+  startPreview(S.current);
+  // 后续 pointermove 会按更新后的布局重新解析指针下方的难度格。
 }
 
 /* ============================================================
@@ -1630,21 +1627,31 @@ function updateGameBg(){
   if(!bgEl) return;
   if(S.bgCoverEnabled && S.current && S.current.coverUrl){
     bgEl.style.backgroundImage = `url(${S.current.coverUrl})`;
-  }else{
-    bgEl.style.backgroundImage = 'none';
-  }
+  }else bgEl.style.backgroundImage = 'none';
 }
 
-function startGame(){
+let gameStarting = false;
+async function startGame(){
+  if(gameStarting) return;
   if(!S.current){ toast('请先导入并选择曲目'); return; }
   const diff = S.current.diffs[S.diff];
   if(!diff || !diff.chart){ toast('该难度没有可用谱面'); return; }
 
+  gameStarting = true;
+  const loading = document.getElementById('loading-overlay');
+  loading.style.display = 'flex';
+  document.getElementById('start-btn').disabled = true;
   ensureAudioContext();
   stopPreview();
+  // 让 Loading 过渡至少显示一小段时间，避免初始化太快时闪烁。
+  await new Promise(resolve => setTimeout(resolve, 520));
+  loading.style.display = 'none';
+  gameStarting = false;
 
   S.chart = diff.chart;
-  S.totalNotes = S.chart.allNotes.filter(n => !n.isFake).length;
+  S.totalNotes = S.chart.allNotes
+    .filter(n => !n.isFake)
+    .length;
   S.songEnd = S.chart.allNotes.reduce((m,n)=>Math.max(m,n.endSec), 0);
 
   document.getElementById('select-screen').style.display = 'none';
@@ -1667,12 +1674,17 @@ function startGame(){
   S.hitEffects = [];
   S.activePointers.clear();
   S.missCursor = 0;
+  S.missQueue = S.chart.allNotes.slice().sort((a,b) => {
+    const wa = a.type === 4 ? JUDGE.PERFECT : a.type === 3 ? JUDGE.GOOD : a.type === 2 ? JUDGE.GOOD : JUDGE.BAD;
+    const wb = b.type === 4 ? JUDGE.PERFECT : b.type === 3 ? JUDGE.GOOD : b.type === 2 ? JUDGE.GOOD : JUDGE.BAD;
+    return (a.startSec + wa) - (b.startSec + wb);
+  });
   S.autoCursor = 0;
   S.holdingNotes = [];
   S._lastScoreText = '';
   S._lastComboText = '';
 
-  S.chart.allNotes.forEach(n => { n.graded=false; n.holding=false; n.holdSource=null; });
+  S.chart.allNotes.forEach(n => { n.graded=false; n.holding=false; n.holdSource=null; n.holdJudged=false; });
 
   if(S.audio){ S.audio.pause(); S.audio=null; }
   if(S.current.audioUrl){
@@ -1689,17 +1701,24 @@ function startGame(){
 
   document.getElementById('hud-song').textContent = S.current.name;
   document.getElementById('hud-diff').textContent =
-    `${S.diff} Lv.${fmtLevel(diff.level)}`;
+    `${S.diff} Lv.${fmtLevel(diff.level, S.diff)}`;
 
   if(S.raf) cancelAnimationFrame(S.raf);
   gameLoop();
 }
 
 function resizeCanvas(){
+  const viewportW = Math.max(1, window.innerWidth);
+  const viewportH = Math.max(1, window.innerHeight);
+  const targetRatio = Math.max(4 / 3, Math.min(16 / 9, viewportW / viewportH));
+  CANVAS_W = Math.round(CANVAS_H * targetRatio);
+
+  const displayH = Math.min(viewportH, viewportW / targetRatio);
+  const displayW = displayH * targetRatio;
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;
-  canvas.style.width = '100%';
-  canvas.style.height = '100%';
+  canvas.style.width = displayW + 'px';
+  canvas.style.height = displayH + 'px';
 }
 
 function getChartTime(){
@@ -1725,8 +1744,7 @@ function bindGameInput(){
     S.activePointers.set(pid, {
       downTime: performance.now(),
       downPos: { x: cp.x, y: cp.y },
-      x: cp.x,
-      y: cp.y,
+      x: cp.x, y: cp.y,
       hasPos: true
     });
     handlePress(pid);
@@ -1739,8 +1757,7 @@ function bindGameInput(){
     const p = S.activePointers.get(pid);
     if(p && p.hasPos){
       const cp = clientToCanvas(e.clientX, e.clientY);
-      p.x = cp.x;
-      p.y = cp.y;
+      p.x = cp.x; p.y = cp.y;
     }
     handleDragSwipe(pid);
   }, { passive: true });
@@ -1755,22 +1772,41 @@ function bindGameInput(){
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
 
+  const GAME_KEYS = new Set([
+    'KeyA','KeyS','KeyD','KeyF',
+    'KeyJ','KeyK','KeyL','Semicolon'
+  ]);
+  const isTypingTarget = (target) => {
+    if(!target) return false;
+    const tag = String(target.tagName || '').toLowerCase();
+    return target.isContentEditable || ['input','textarea','select','button'].includes(tag);
+  };
+  const releaseKeyboardKeys = () => {
+    for(const [pid] of Array.from(S.activePointers.entries())){
+      if(typeof pid === 'string' && pid.startsWith('k_')){
+        S.activePointers.delete(pid);
+        if(S.playing) handleRelease(pid);
+      }
+    }
+  };
+
   window.addEventListener('keydown', (e) => {
-    if(!S.playing || S.paused) return;
-    if(e.repeat) return;
-    if(e.code === 'Escape'){
-      togglePause();
+    if(isTypingTarget(e.target)) return;
+    if(e.code === 'Escape' || e.code === 'Space'){
+      if(S.playing && !S.paused){
+        e.preventDefault();
+        if(!e.repeat) togglePause();
+      }
       return;
     }
-    if(['F5','F12'].includes(e.code)) return;
+    if(!GAME_KEYS.has(e.code)) return;
+    if(!S.playing || S.paused || e.repeat) return;
     e.preventDefault();
     ensureAudioContext();
-    if(S.audio && S.playing && !S.paused && S.audio.paused){
-      S.audio.play().catch(()=>{});
-    }
+    if(S.audio && S.audio.paused) S.audio.play().catch(()=>{});
     const pid = 'k_' + e.code;
     if(!S.activePointers.has(pid)){
-      S.activePointers.set(pid, { downTime: performance.now(), hasPos: false });
+      S.activePointers.set(pid, { downTime: performance.now(), hasPos: false, inputType:'keyboard', code:e.code });
       handlePress(pid);
     }
   });
@@ -1779,8 +1815,14 @@ function bindGameInput(){
     const pid = 'k_' + e.code;
     if(S.activePointers.has(pid)){
       S.activePointers.delete(pid);
-      handleRelease(pid);
+      if(S.playing) handleRelease(pid);
     }
+  });
+
+  // 防止 Alt+Tab、窗口失焦或切换标签页后键盘按键卡住，尤其是 Hold。
+  window.addEventListener('blur', releaseKeyboardKeys);
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden) releaseKeyboardKeys();
   });
 }
 
@@ -1789,8 +1831,7 @@ function lowerBoundNote(time){
   let lo = 0, hi = arr.length;
   while(lo < hi){
     const mid = (lo + hi) >> 1;
-    if(arr[mid].startSec < time) lo = mid + 1;
-    else hi = mid;
+    if(arr[mid].startSec < time) lo = mid + 1; else hi = mid;
   }
   return lo;
 }
@@ -1800,47 +1841,12 @@ function upperBoundNote(time){
   let lo = 0, hi = arr.length;
   while(lo < hi){
     const mid = (lo + hi) >> 1;
-    if(arr[mid].startSec <= time) lo = mid + 1;
-    else hi = mid;
+    if(arr[mid].startSec <= time) lo = mid + 1; else hi = mid;
   }
   return lo;
 }
 
-
-function tryJudgeDrags(time){
-  if(S.autoPlay) return;
-  if(!S.activePointers.size) return;
-
-  const arr = S.chart.allNotes;
-  // 只检查 startSec 在 [time - JUDGE.BAD, time] 的 Drag
-  const lo = lowerBoundNote(time - JUDGE.BAD);
-  const hi = upperBoundNote(time);
-
-  for(let i = lo; i < hi; i++){
-    const n = arr[i];
-    if(n.graded || n.isFake || n.type !== 4) continue;
-
-    // 不提前判定：必须已经到达音符时间
-    if(time < n.startSec) continue;
-    if(time > n.startSec + JUDGE.BAD) continue;
-
-    for(const p of S.activePointers.values()){
-      if(!p.hasPos) continue; // 键盘没有坐标，不参与 Drag 位置判定
-      if(pointInNoteJudgeArea(n, p, time)){
-        gradeNote(n, 'Perfect');
-        playSfx('drag');
-        spawnHitFx(n, time, 'Perfect');
-        break;
-      }
-    }
-  }
-}
-
-
-function gradeNote(n, grade){
-  if(n.graded || n.isFake) return;
-  n.graded = true;
-
+function registerJudgment(grade){
   if(grade === 'Perfect'){
     S.perfect++; S.scoreUnits += 100;
     S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
@@ -1848,12 +1854,42 @@ function gradeNote(n, grade){
     S.good++; S.scoreUnits += 65;
     S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
   }else if(grade === 'Bad'){
-    S.bad++; S.scoreUnits += 30;
-    S.combo = 0;
+    S.bad++; S.combo = 0;
   }else{
-    S.miss++; S.scoreUnits += 0;
-    S.combo = 0;
+    S.miss++; S.combo = 0;
   }
+}
+
+function gradeNote(n, grade){
+  if(n.graded || n.isFake) return;
+  n.graded = true;
+  registerJudgment(grade);
+}
+
+function bpmAtBeat(chart, beat){
+  const list = chart && chart.bpmList;
+  if(!list || !list.length) return 120;
+  let bpm = list[0].bpm;
+  for(const seg of list){ if(seg.beat > beat) break; bpm = seg.bpm; }
+  return Number.isFinite(bpm) && bpm > 0 ? bpm : 120;
+}
+function nextHoldFxTime(n){
+  // Emit two visual pulses per beat. Convert each beat through the full BPM map,
+  // so tempo changes inside a Hold change the pulse interval automatically.
+  n.nextHoldFxBeat = (n.nextHoldFxBeat ?? n.startTime) + 0.5;
+  return beatToSec(n.nextHoldFxBeat, S.chart.bpmList);
+}
+
+function beginHold(n, source, grade, time){
+  n.holding = true;
+  n.holdSource = source;
+  n.holdGrade = grade;
+  n.holdJudged = false;
+  n.nextHoldFxBeat = n.startTime;
+  n.nextHoldFxSec = nextHoldFxTime(n);
+  S.holdingNotes.push(n);
+  spawnHitFx(n, time, grade || 'Perfect'); // Hold 首次触线也显示打击特效
+  playSfx('click');
 }
 
 function judgeByDelta(dtSec){
@@ -1868,12 +1904,8 @@ function handlePress(pid){
   if(S.autoPlay) return;
   const pointer = S.activePointers.get(pid);
   const time = getChartTime();
-
-  const PRIORITY = { 2: 4, 3: 3, 1: 2, 4: 1 }; // Hold > Flick > Tap > Drag
-
-  let best = null;
-  let bestScore = -Infinity;
-
+  const PRIORITY = { 2:4, 3:3, 1:2, 4:1 };
+  let best = null, bestScore = -Infinity;
   const lo = lowerBoundNote(time - JUDGE.BAD);
   const hi = upperBoundNote(time + JUDGE.BAD);
 
@@ -1881,47 +1913,31 @@ function handlePress(pid){
     const n = S.chart.allNotes[i];
     if(n.graded || n.isFake) continue;
     if(!pointInNoteJudgeArea(n, pointer, time)) continue;
-
-    // Drag/Flick 不能提前判定
-    if((n.type === 3 || n.type === 4) && time < n.startSec) continue;
-
+    if(n.type === 3) continue; // Flicks are judged only by a swipe.
+    if(n.type === 4 && time < n.startSec) continue;
     const dt = time - n.startSec;
     const abs = Math.abs(dt);
-    if(abs > JUDGE.BAD) continue;
+    const window = n.type === 4 ? JUDGE.PERFECT : n.type === 2 ? JUDGE.GOOD : JUDGE.BAD;
+    if(abs > window) continue;
     if(n.type === 2 && n.holding) continue;
-
     const priority = PRIORITY[n.type] || 0;
     const score = priority * 1000 - abs * 1000;
-    if(score > bestScore){
-      bestScore = score;
-      best = n;
-    }
+    if(score > bestScore){ bestScore = score; best = n; }
   }
 
   if(!best) return;
-
   const grade = judgeByDelta(time - best.startSec);
   if(!grade) return;
 
   if(best.type === 2){
-    best.holding = true;
-    best.holdSource = pid;
-    S.holdingNotes.push(best);
-    playSfx('click');
-    spawnHitFx(best, time, grade);
+    beginHold(best, pid, grade, time);
   }else if(best.type === 3){
-    gradeNote(best, grade);
-    playSfx('flick');
-    spawnHitFx(best, time, grade);
+    // Flick is intentionally excluded above; keep this defensive branch perfect-only.
+    gradeNote(best, 'Perfect'); playSfx('flick'); spawnHitFx(best, time, 'Perfect');
   }else if(best.type === 4){
-    // Drag 不需要滑动即可判定，但不能提前
-    gradeNote(best, 'Perfect');
-    playSfx('drag');
-    spawnHitFx(best, time, 'Perfect');
+    gradeNote(best, 'Perfect'); playSfx('drag'); spawnHitFx(best, time, 'Perfect');
   }else{
-    gradeNote(best, grade);
-    playSfx('click');
-    spawnHitFx(best, time, grade);
+    gradeNote(best, grade); playSfx('click'); spawnHitFx(best, time, grade);
   }
 }
 
@@ -1930,7 +1946,6 @@ function handleDragSwipe(pid){
   const pointer = S.activePointers.get(pid);
   if(!pointer || !pointer.hasPos) return;
   const time = getChartTime();
-
   const lo = lowerBoundNote(time - JUDGE.GOOD);
   const hi = upperBoundNote(time + JUDGE.GOOD);
 
@@ -1939,68 +1954,90 @@ function handleDragSwipe(pid){
     if(n.graded || n.isFake) continue;
 
     if(n.type === 4){
-      if(time < n.startSec) continue; // 不能提前
+      if(time < n.startSec) continue;
       if(!pointInNoteJudgeArea(n, pointer, time)) continue;
-      if(Math.abs(time - n.startSec) <= JUDGE.GOOD){
-        gradeNote(n, 'Perfect');
-        playSfx('drag');
-        spawnHitFx(n, time, 'Perfect');
+      if(Math.abs(time - n.startSec) <= JUDGE.PERFECT){
+        gradeNote(n, 'Perfect'); playSfx('drag'); spawnHitFx(n, time, 'Perfect');
       }
       continue;
     }
 
     if(n.type === 3){
-      if(time < n.startSec) continue; // 不能提前
+      if(time < n.startSec) continue;
       const dt = time - n.startSec;
       if(Math.abs(dt) > JUDGE.GOOD) continue;
-
       const downPos = pointer.downPos;
       let hit = false;
       if(downPos){
-        hit = pointInNoteJudgeArea(
-          n,
-          { ...pointer, x: downPos.x, y: downPos.y, hasPos: true },
-          time
-        );
+        hit = pointInNoteJudgeArea(n, { ...pointer, x: downPos.x, y: downPos.y, hasPos: true }, time);
       }
-      if(!hit){
-        hit = pointInNoteJudgeArea(n, pointer, time);
-      }
-
+      if(!hit) hit = pointInNoteJudgeArea(n, pointer, time);
       if(hit){
-        const grade = judgeByDelta(dt) || 'Perfect';
-        gradeNote(n, grade);
-        playSfx('flick');
-        spawnHitFx(n, time, grade);
+        gradeNote(n, 'Perfect'); playSfx('flick'); spawnHitFx(n, time, 'Perfect');
+      }
+    }
+  }
+}
+
+/* 每帧尝试判定 Drag：不需要手指移动，只需触点在水平范围内 */
+function tryJudgeDrags(time){
+  if(S.autoPlay) return;
+  if(!S.activePointers.size) return;
+  const arr = S.chart.allNotes;
+  const lo = lowerBoundNote(time - JUDGE.BAD);
+  const hi = upperBoundNote(time);
+  for(let i = lo; i < hi; i++){
+    const n = arr[i];
+    if(n.graded || n.isFake || n.type !== 4) continue;
+    if(time < n.startSec) continue;
+    if(time > n.startSec + JUDGE.PERFECT) continue;
+    for(const p of S.activePointers.values()){
+      if(!p.hasPos) continue;
+      if(pointInNoteJudgeArea(n, p, time)){
+        gradeNote(n, 'Perfect');
+        playSfx('drag');
+        spawnHitFx(n, time, 'Perfect');
+        break;
       }
     }
   }
 }
 
 function handleRelease(pid){
+  const time = getChartTime();
   for(const n of S.chart.allNotes){
     if(n.holding && !n.graded && n.holdSource === pid){
+      const completed = time >= n.endSec - 0.001;
+      if(!n.holdJudged){
+        registerJudgment(completed ? (n.holdGrade || 'Perfect') : 'Miss');
+        n.holdJudged = true;
+      }
       n.holding = false;
       n.holdSource = null;
-      gradeNote(n, 'Bad');
+      n.graded = true;
     }
   }
 }
 
 function spawnHitFx(n, time, grade){
   const st = S.lineStates[n.lineIndex];
-  let px = null, py = null, rad = 0;
+  let px = null, py = null;
   if(st){
     const pos = getNoteScreenPos(n, st, time);
-    px = pos.px; py = pos.py; rad = pos.rad;
+    px = pos.px; py = pos.py;
   }
-  S.hitEffects.push({
-    note: n,
-    born: time,
-    dur: 0.42,
-    grade: grade || 'Perfect',
-    px, py, rad
-  });
+  // Avoid additive blending: overlapping effects otherwise saturate to white.
+  // Each effect owns a small deterministic burst so animation frames stay stable.
+  const seed = ((Math.round((n.startSec || 0) * 1000) * 31 + (n.lineIndex || 0) * 997 + Math.round(time * 1000)) >>> 0);
+  let rnd = seed || 1;
+  const random = () => { rnd = (rnd * 1664525 + 1013904223) >>> 0; return rnd / 4294967296; };
+  const particles = Array.from({length:6}, () => ({
+    angle: random() * Math.PI * 2,
+    speed: 34 + random() * 86,
+    size: 2.2 + random() * 3.2,
+    delay: random() * 0.045
+  }));
+  S.hitEffects.push({ note:n, born:time, dur:0.42, grade:grade || 'Perfect', px, py, rad:0, particles });
 }
 
 function updateJudgments(time){
@@ -2010,38 +2047,48 @@ function updateJudgments(time){
     while(S.autoCursor < arr.length && arr[S.autoCursor].startSec <= time){
       const n = arr[S.autoCursor++];
       if(n.graded || n.isFake) continue;
-      gradeNote(n, 'Perfect');
-      if(n.type === 2) playSfx('click');
-      else if(n.type === 3) playSfx('flick');
-      else if(n.type === 4) playSfx('drag');
-      else playSfx('click');
-      spawnHitFx(n, time, 'Perfect');
+
+      if(n.type === 2){
+        beginHold(n, 'auto', 'Perfect', n.startSec);
+      }else{
+        gradeNote(n, 'Perfect');
+        if(n.type === 3) playSfx('flick');
+        else if(n.type === 4) playSfx('drag');
+        else playSfx('click');
+        spawnHitFx(n, n.startSec, 'Perfect');
+      }
     }
-    S.hitEffects = S.hitEffects.filter(fx => time - fx.born <= fx.dur);
-    return;
-  }
+  }else{
     tryJudgeDrags(time);
-  while(S.missCursor < arr.length){
-    const n = arr[S.missCursor];
-    if(n.startSec + JUDGE.BAD >= time) break;
-    S.missCursor++;
-    if(n.graded || n.isFake) continue;
-    if(n.holding) continue;
-    gradeNote(n, 'Miss');
+
+    while(S.missCursor < S.missQueue.length){
+      const n = S.missQueue[S.missCursor];
+      const deadline = n.startSec + (n.type === 4 ? JUDGE.PERFECT : n.type === 3 ? JUDGE.GOOD : n.type === 2 ? JUDGE.GOOD : JUDGE.BAD);
+      if(deadline >= time) break;
+      S.missCursor++;
+      if(n.graded || n.isFake || n.holding) continue;
+      gradeNote(n, 'Miss');
+    }
   }
 
+  // Hold contributes exactly one scoring judgement/one combo, at completion.
+  // Its visual pulse is emitted once per local beat while the pointer remains down.
   for(let i = S.holdingNotes.length - 1; i >= 0; i--){
     const n = S.holdingNotes[i];
-    if(n.graded || !n.holding){
-      S.holdingNotes.splice(i, 1);
-      continue;
+    if(n.graded || !n.holding){ S.holdingNotes.splice(i, 1); continue; }
+
+    const fxLimit = Math.min(time, n.endSec);
+    while(n.nextHoldFxSec <= fxLimit + 1e-7){
+      spawnHitFx(n, n.nextHoldFxSec, n.holdGrade || 'Perfect');
+      n.nextHoldFxSec = nextHoldFxTime(n);
     }
-    if(time >= n.endSec - 0.02){
+
+    if(time >= n.endSec){
+      if(!n.holdJudged){ registerJudgment(n.holdGrade || 'Perfect'); n.holdJudged = true; }
       n.holding = false;
       n.holdSource = null;
+      n.graded = true;
       S.holdingNotes.splice(i, 1);
-      gradeNote(n, 'Perfect');
-      spawnHitFx(n, time, 'Perfect');
     }
   }
 
@@ -2051,18 +2098,13 @@ function updateJudgments(time){
 function gameLoop(){
   if(!S.playing) return;
   if(S.paused){ S.raf = requestAnimationFrame(gameLoop); return; }
-
   const time = getChartTime();
   const states = evaluateLines(S.chart, time);
   S.lineStates = states;
-
   updateJudgments(time);
   renderGame(time, states);
   updateHUD();
-
-  if(time > S.songEnd + 2){
-    endGame(); return;
-  }
+  if(time > S.songEnd + 2){ endGame(); return; }
   S.raf = requestAnimationFrame(gameLoop);
 }
 
@@ -2070,27 +2112,19 @@ function getNoteScreenPos(n, st, time){
   const cx = CANVAS_W/2, cy = CANVAS_H/2;
   const sx = CANVAS_W / 1350, sy = CANVAS_H / 900;
   const basePps = BASE_PPS;
-
   const noteFloor = getFloorPos(S.chart, n.lineIndex, n.startSec);
   const curFloor = getFloorPos(S.chart, n.lineIndex, time);
   let dist = (noteFloor - curFloor) * basePps * (n.speed || 1);
-
-  if(n.type === 2 && n.holding && time > n.startSec){
-    dist = 0;
-  }
-
+  if(n.type === 2 && n.holding && time > n.startSec) dist = 0;
   const rad = st.rot * Math.PI / 180;
   const cos = Math.cos(rad), sin = Math.sin(rad);
-
   const aboveSign = (n.above === 2 || n.above === 0 || n.above === -1 || n.above === false) ? -1 : 1;
   let rawX = n.positionX;
   let localX = Math.abs(rawX) <= 1.5 ? rawX * 675 : rawX;
   if(S.mirror) localX = -localX;
-
   const localYMathUp = aboveSign * dist + n.yOffset;
   const dx = localX * cos + localYMathUp * sin;
   const dy = localX * sin - localYMathUp * cos;
-
   return {
     px: cx + st.x * sx + dx * sx,
     py: cy - st.y * sy + dy * sy,
@@ -2101,12 +2135,9 @@ function getNoteScreenPos(n, st, time){
 function getNoteImage(n){
   const baseKey = n.type === 1 ? 'click'
                 : n.type === 2 ? 'hold'
-                : n.type === 3 ? 'flick'
-                : 'drag';
+                : n.type === 3 ? 'flick' : 'drag';
   const mhKey = baseKey + '_mh';
-  if(n.isMulti && ASSETS[mhKey]){
-    return { img: ASSETS[mhKey], key: mhKey };
-  }
+  if(n.isMulti && ASSETS[mhKey]) return { img: ASSETS[mhKey], key: mhKey };
   return { img: ASSETS[baseKey], key: baseKey };
 }
 
@@ -2114,9 +2145,8 @@ function drawProportionalNote(img, key, n, sy){
   const pxScale = getNotePxScale(sy, n.size);
   const natW = img.naturalWidth || img.width || 1089;
   const natH = img.naturalHeight || img.height || 160;
-  const drawW = natW * pxScale;
-  const drawH = natH * pxScale;
-  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+  const drawW = natW * pxScale, drawH = natH * pxScale;
+  ctx.drawImage(img, -drawW/2, -drawH/2, drawW, drawH);
   return { drawW, drawH };
 }
 
@@ -2127,39 +2157,32 @@ function drawHold(img, key, n, sy, headDist, tailDist, aboveSign){
   const headSrcH = Math.max(0, (atlas && atlas[1]) || 50);
   const natW = img.naturalWidth || img.width || 989;
   const natH = img.naturalHeight || img.height || 160;
-  const tailH = tailSrcH * pxScale;
-  const headH = headSrcH * pxScale;
+  const tailH = tailSrcH * pxScale, headH = headSrcH * pxScale;
   const midSrcH = Math.max(0, natH - tailSrcH - headSrcH);
   const drawW = natW * pxScale;
-
   const dyTail = -aboveSign * (tailDist - headDist);
 
   if(headSrcH > 0){
     const headSrcY = Math.max(0, natH - headSrcH);
-    ctx.drawImage(img, 0, headSrcY, natW, headSrcH, -drawW / 2, -headH / 2, drawW, headH);
+    ctx.drawImage(img, 0, headSrcY, natW, headSrcH, -drawW/2, -headH/2, drawW, headH);
   }
-
   if(Math.abs(dyTail) < 1) return;
-
   if(tailSrcH > 0){
-    ctx.drawImage(img, 0, 0, natW, tailSrcH, -drawW / 2, dyTail - tailH / 2, drawW, tailH);
+    ctx.drawImage(img, 0, 0, natW, tailSrcH, -drawW/2, dyTail - tailH/2, drawW, tailH);
   }
-
   const dir = Math.sign(dyTail) || -1;
   const hConn = dir * headH / 2;
   const tConn = dyTail - dir * tailH / 2;
-  const top = Math.min(hConn, tConn);
-  const bottom = Math.max(hConn, tConn);
+  const top = Math.min(hConn, tConn), bottom = Math.max(hConn, tConn);
   const midDrawH = bottom - top;
-
   if(midDrawH > 1 && midSrcH > 0){
     if(dyTail < 0){
-      ctx.drawImage(img, 0, tailSrcH, natW, midSrcH, -drawW / 2, top, drawW, midDrawH);
+      ctx.drawImage(img, 0, tailSrcH, natW, midSrcH, -drawW/2, top, drawW, midDrawH);
     }else{
       ctx.save();
       ctx.translate(0, bottom);
       ctx.scale(1, -1);
-      ctx.drawImage(img, 0, tailSrcH, natW, midSrcH, -drawW / 2, 0, drawW, midDrawH);
+      ctx.drawImage(img, 0, tailSrcH, natW, midSrcH, -drawW/2, 0, drawW, midDrawH);
       ctx.restore();
     }
   }
@@ -2173,7 +2196,6 @@ function renderGame(time, states){
   const cx = CANVAS_W/2, cy = CANVAS_H/2;
   const sx = CANVAS_W / 1350, sy = CANVAS_H / 900;
 
-  // 判定线
   for(let i=0;i<states.length;i++){
     const st = states[i];
     if(!st || st.alpha <= 0.01) continue;
@@ -2182,36 +2204,32 @@ function renderGame(time, states){
     ctx.save();
     ctx.translate(cx + st.x * sx, cy - st.y * sy);
     ctx.rotate(rad);
-    ctx.strokeStyle = `rgba(255,255,255,${0.75 * st.alpha})`;
+    const lineTint = S.showAPFC
+      ? (S.miss === 0 && S.bad === 0 && S.good === 0 ? '#ffd27f'
+        : S.miss === 0 && S.bad === 0 ? '#7fd4ff' : '#ffffff')
+      : '#ffffff';
+    ctx.strokeStyle = lineTint;
+    ctx.globalAlpha = 0.75 * st.alpha;
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-len/2, 0);
-    ctx.lineTo(len/2, 0);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-len/2, 0); ctx.lineTo(len/2, 0); ctx.stroke();
     ctx.restore();
   }
 
-  // 音符窗口
   const drawNotes = [];
   const added = new Set();
   const winLo = lowerBoundNote(time - 4);
   const winHi = upperBoundNote(time + 4);
-
   for(let i = winLo; i < winHi; i++){
     const n = S.chart.allNotes[i];
     if(n.graded || n.isFake) continue;
     const st = states[n.lineIndex];
     if(!st) continue;
-
     const noteFloor = getFloorPos(S.chart, n.lineIndex, n.startSec);
     const curFloor = getFloorPos(S.chart, n.lineIndex, time);
     const dist = (noteFloor - curFloor) * BASE_PPS * (n.speed || 1);
     if(dist < -1200 || dist > 1800) continue;
-
-    drawNotes.push({ n, st });
-    added.add(n);
+    drawNotes.push({ n, st }); added.add(n);
   }
-
   for(const n of S.holdingNotes){
     if(n.graded || n.isFake || added.has(n)) continue;
     const st = states[n.lineIndex];
@@ -2221,14 +2239,11 @@ function renderGame(time, states){
   for(const {n, st} of drawNotes){
     const pos = getNoteScreenPos(n, st, time);
     if(!Number.isFinite(pos.px) || !Number.isFinite(pos.py)) continue;
-
     const noteAlpha = Math.max(0, Math.min(1, (n.alpha ?? 255) / 255));
-
     ctx.save();
     ctx.translate(pos.px, pos.py);
     ctx.rotate(pos.rad);
     ctx.globalAlpha = noteAlpha;
-
     const { img, key } = getNoteImage(n);
 
     if(n.type === 2 && img){
@@ -2241,13 +2256,11 @@ function renderGame(time, states){
       drawProportionalNote(img, key, n, sy);
     }else{
       const pxScale = getNotePxScale(sy, n.size);
-      const drawW = 989 * pxScale;
-      const drawH = 60 * pxScale;
+      const drawW = 989 * pxScale, drawH = 60 * pxScale;
       let fill = '#3498db';
       if(n.type === 2) fill = '#2ecc71';
       else if(n.type === 3) fill = '#e74c3c';
       else if(n.type === 4) fill = '#9b59b6';
-
       if(n.type === 2){
         const curFloor = getFloorPos(S.chart, n.lineIndex, time);
         const endFloor = getFloorPos(S.chart, n.lineIndex, n.endSec);
@@ -2257,10 +2270,7 @@ function renderGame(time, states){
         ctx.fillStyle = 'rgba(46,204,113,.35)';
         ctx.fillRect(-drawW * 0.25, Math.min(0, dyTail), drawW * 0.5, Math.abs(dyTail));
       }
-
-      ctx.fillStyle = fill;
-      ctx.shadowColor = fill;
-      ctx.shadowBlur = 12;
+      ctx.fillStyle = fill; ctx.shadowColor = fill; ctx.shadowBlur = 12;
       ctx.beginPath();
       if(ctx.roundRect) ctx.roundRect(-drawW/2, -drawH/2, drawW, drawH, 4);
       else ctx.rect(-drawW/2, -drawH/2, drawW, drawH);
@@ -2269,38 +2279,39 @@ function renderGame(time, states){
     ctx.restore();
   }
 
-  // hit_fx：不跟随判定线移动，使用出生时坐标
   for(const fx of S.hitEffects){
     if(fx.px == null || fx.py == null) continue;
-
     const p = Math.max(0, Math.min(1, (time - fx.born) / fx.dur));
     const frameIdx = Math.min(HIT_FX_COLS * HIT_FX_ROWS - 1, Math.floor(p * HIT_FX_COLS * HIT_FX_ROWS));
-    const col = frameIdx % HIT_FX_COLS;
-    const row = Math.floor(frameIdx / HIT_FX_COLS);
-
+    const col = frameIdx % HIT_FX_COLS, row = Math.floor(frameIdx / HIT_FX_COLS);
     const sheet = (fx.grade === 'Good' ? HIT_FX_TINTED_GOOD : HIT_FX_TINTED) || ASSETS.hit_fx;
     ctx.save();
     ctx.translate(fx.px, fx.py);
     ctx.rotate(fx.rad || 0);
     ctx.globalAlpha = 1 - p * 0.75;
-    ctx.globalCompositeOperation = 'lighter';
-
+    ctx.globalCompositeOperation = 'source-over';
     if(sheet){
-      const fw = sheet.width / HIT_FX_COLS;
-      const fh = sheet.height / HIT_FX_ROWS;
+      const fw = sheet.width / HIT_FX_COLS, fh = sheet.height / HIT_FX_ROWS;
       const drawSize = fw;
-      ctx.drawImage(
-        sheet,
-        col * fw, row * fh, fw, fh,
-        -drawSize/2, -drawSize/2, drawSize, drawSize
-      );
+      ctx.drawImage(sheet, col*fw, row*fh, fw, fh, -drawSize/2, -drawSize/2, drawSize, drawSize);
     }else{
       const size = 120 * (0.7 + p * 0.8) * sx;
-      ctx.strokeStyle = `rgba(255,223,107,${1-p})`;
+      ctx.strokeStyle = fx.grade === 'Good' ? `rgba(158,213,243,${0.65*(1-p)})` : `rgba(255,223,107,${0.65*(1-p)})`;
       ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, size * 0.35, 0, Math.PI * 2); ctx.stroke();
+    }
+    const particleColor = fx.grade === 'Good' ? '158,213,243' : '255,223,107';
+    for(const particle of (fx.particles || [])){
+      const pt = Math.max(0, Math.min(1, (time - fx.born - particle.delay) / fx.dur));
+      if(pt <= 0 || pt >= 1) continue;
+      const distance = particle.speed * pt;
+      const x = Math.cos(particle.angle) * distance;
+      const y = Math.sin(particle.angle) * distance;
+      ctx.globalAlpha = (1 - pt) * 0.85;
+      ctx.fillStyle = `rgba(${particleColor},${(1-pt)*0.9})`;
       ctx.beginPath();
-      ctx.arc(0, 0, size * 0.35, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(x, y, particle.size * (1 - pt * 0.45), 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -2309,30 +2320,26 @@ function renderGame(time, states){
 function computeScoreInfo(){
   const total = S.totalNotes || 1;
   const acc = Math.min(100, (S.scoreUnits / (total * 100)) * 100);
-
-  // Phigros 风格：准确率分 90 万 + 连击分 10 万
   const accScore = acc / 100 * 900000;
   const comboScore = (S.maxCombo / total) * 100000;
-
   const score = Math.min(1000000, Math.round(accScore + comboScore));
   return { acc, score };
 }
 
 function updateHUD(){
   const { score } = computeScoreInfo();
-
   const scoreText = String(score).padStart(7,'0');
   if(S._lastScoreText !== scoreText){
     S._lastScoreText = scoreText;
     document.getElementById('hud-score').textContent = scoreText;
   }
-
   const comboEl = document.getElementById('hud-combo');
   const comboLabelEl = document.querySelector('.hud-combo-label');
   const showCombo = S.combo >= 3;
   const comboText = showCombo ? String(S.combo) : '';
-  if(S._lastComboText !== comboText + (showCombo ? '1' : '0')){
-    S._lastComboText = comboText + (showCombo ? '1' : '0');
+  const comboKey = comboText + (showCombo ? '1' : '0');
+  if(S._lastComboText !== comboKey){
+    S._lastComboText = comboKey;
     comboEl.textContent = comboText;
     comboLabelEl.style.opacity = showCombo ? '1' : '0';
   }
@@ -2344,7 +2351,7 @@ function endGame(){
   if(S.audio) S.audio.pause();
 
   const { acc, score } = computeScoreInfo();
-  const constant = S.current.diffs[S.diff].constant || DEFAULT_CONST[S.diff] || 5;
+  const constant = S.current.diffs[S.diff].constant ?? DEFAULT_CONST[S.diff] ?? 5;
   const noBadMiss = (S.bad === 0 && S.miss === 0);
   const rankKey = calcRankKey(score, noBadMiss);
 
@@ -2352,57 +2359,26 @@ function endGame(){
   const prevRec = S.records[key];
   let prevScore = 0;
   if(prevRec){
-    prevScore = (prevRec.score != null)
-      ? prevRec.score
-      : Math.round((prevRec.acc || 0) * 10000);
+    prevScore = prevRec.score != null ? prevRec.score : Math.round((prevRec.acc || 0) * 10000);
   }
-
   let newBestText = '';
 
   if(!S.autoPlay){
     let rec = prevRec;
     if(!rec){
-      rec = {
-        acc: 0,
-        rks: 0,
-        constant,
-        name: S.current.name,
-        diff: S.diff,
-        score: 0,
-        rank: 'F'
-      };
+      rec = { acc:0, rks:0, constant, name:S.current.name, diff:S.diff, score:0, rank:'F' };
     }
-
-    if(rec.score == null){
-      rec.score = Math.round((rec.acc || 0) * 10000);
-    }
-    if(!rec.rank){
-      rec.rank = calcRankKey(rec.score, false);
-    }
-
-    // 分开更新：分数取最大
-    if(score > (rec.score || 0)){
-      rec.score = score;
-    }
-
-    // 分开更新：ACC 取最大
-    if(acc > (rec.acc || 0)){
-      rec.acc = acc;
-    }
-
-    // 分开更新：评级
-    if(shouldUpdateRank(rec.rank || 'F', rankKey)){
-      rec.rank = rankKey;
-    }
-
+    if(rec.score == null) rec.score = Math.round((rec.acc || 0) * 10000);
+    if(!rec.rank) rec.rank = calcRankKey(rec.score, false);
+    if(score > (rec.score || 0)) rec.score = score;
+    if(acc > (rec.acc || 0)) rec.acc = acc;
+    if(shouldUpdateRank(rec.rank || 'F', rankKey)) rec.rank = rankKey;
     rec.constant = constant;
     rec.name = S.current.name;
     rec.diff = S.diff;
     rec.rks = calcSongRks(rec.acc || 0, rec.constant);
-
     S.records[key] = rec;
     localStorage.setItem('pgr_records', JSON.stringify(S.records));
-
     updateRKSDisplay();
     updateBestInfo();
 
@@ -2410,12 +2386,11 @@ function endGame(){
       if(prevRec){
         const delta = score - prevScore;
         newBestText = `NEW BEST  +${delta}  (上次 ${String(prevScore).padStart(7,'0')})`;
-      }else{
-        newBestText = 'NEW BEST';
-      }
+      }else newBestText = 'NEW BEST';
     }
   }
 
+  document.getElementById('result-song').textContent = `${S.current.name}  ·  ${S.diff}`;
   document.getElementById('result-newbest').textContent = newBestText;
   document.getElementById('result-rank').textContent = rankDisplay(rankKey);
   document.getElementById('result-rank').style.color = rankColor(rankKey);
@@ -2427,7 +2402,12 @@ function endGame(){
   document.getElementById('r-good').textContent = S.good;
   document.getElementById('r-bad').textContent = S.bad;
   document.getElementById('r-miss').textContent = S.miss;
-  document.getElementById('result-modal').style.display = 'flex';
+  const resultModal = document.getElementById('result-modal');
+  resultModal.style.backgroundImage = S.current && S.current.coverUrl
+    ? `linear-gradient(rgba(0,0,0,.82),rgba(0,0,0,.94)),url(${S.current.coverUrl})` : '';
+  resultModal.style.backgroundSize = 'cover';
+  resultModal.style.backgroundPosition = 'center';
+  resultModal.style.display = 'flex';
 }
 
 function togglePause(force){
@@ -2435,7 +2415,6 @@ function togglePause(force){
   const next = force !== undefined ? force : !S.paused;
   if(next === S.paused) return;
   S.paused = next;
-
   if(S.paused){
     S.pauseChartTime = getChartTime();
     S.pausedAt = performance.now();
@@ -2481,14 +2460,10 @@ function updateRKSDisplay(){
    ============================================================ */
 document.getElementById('btn-import').onclick = () => {
   const inp = document.createElement('input');
-  inp.type = 'file';
-  inp.accept = '.pez';
-  inp.multiple = true;
+  inp.type = 'file'; inp.accept = '.pez'; inp.multiple = true;
   inp.onchange = async () => {
     ensureAudioContext();
-    for(const f of inp.files){
-      await importPez(f);
-    }
+    for(const f of inp.files) await importPez(f);
   };
   inp.click();
 };
@@ -2503,42 +2478,34 @@ function parseInfo(text){
 }
 
 function parseLevelString(str){
-  if(!str) return { code: null, level: null };
+  if(!str) return { code:null, level:null };
   let code = null;
-  const cm = String(str).match(/\b(EZ|HD|IN|AT|SP|LGC|LEGACY)\b/i);
-  if(cm){
-    const c = cm[1].toUpperCase();
-    code = (c === 'LGC' || c === 'LEGACY') ? 'AT' : c;
-  }
+  const cm = String(str).match(/\b(EZ|HD|IN|AT|SP)\b/);
+  if(cm) code = cm[1];
+  else if(/\bL\b/.test(String(str))) code = 'L';
+  else if(/\bLegacy\b/i.test(String(str))) code = 'L';
+
   const nm = String(str).match(/([0-9]+(?:\.[0-9]+)?)/);
-  const level = nm ? parseFloat(nm[1]) : null;
-  return { code, level: isNaN(level) ? null : level };
+  let level = nm ? parseFloat(nm[1]) : null;
+  if(code === 'SP' && (level == null || level <= 0)) level = 0;
+  return { code, level: isNaN(level) ? (code === 'SP' ? 0 : null) : level };
 }
 
 function parsePreviewInfo(meta, rpeMeta){
   let start = 0, end = 15;
-
   const tryParseCombined = (raw) => {
     if(!raw) return false;
     const m = String(raw).match(/([0-9]+(?:\.[0-9]+)?)\s*[-~,]\s*([0-9]+(?:\.[0-9]+)?)/);
     if(m){
-      const s = parseFloat(m[1]);
-      const e = parseFloat(m[2]);
-      if(Number.isFinite(s) && Number.isFinite(e) && e > s){
-        start = s; end = e; return true;
-      }
+      const s = parseFloat(m[1]), e = parseFloat(m[2]);
+      if(Number.isFinite(s) && Number.isFinite(e) && e > s){ start = s; end = e; return true; }
     }
     return false;
   };
-
   tryParseCombined(meta.preview);
   tryParseCombined(meta.previewtime);
   tryParseCombined(meta.preview_time);
-  if(rpeMeta) {
-    tryParseCombined(rpeMeta.preview);
-    tryParseCombined(rpeMeta.previewTime);
-  }
-
+  if(rpeMeta){ tryParseCombined(rpeMeta.preview); tryParseCombined(rpeMeta.previewTime); }
   const getNum = (obj, keys) => {
     if(!obj) return null;
     for(const k of keys){
@@ -2549,15 +2516,12 @@ function parsePreviewInfo(meta, rpeMeta){
     }
     return null;
   };
-
   const ps = getNum(meta, ['previewstart','preview_start']) ?? getNum(rpeMeta, ['previewStart','preview_start']);
   const pe = getNum(meta, ['previewend','preview_end']) ?? getNum(rpeMeta, ['previewEnd','preview_end']);
   const pl = getNum(meta, ['previewlength','preview_length']) ?? getNum(rpeMeta, ['previewLength','preview_length']);
-
   if(ps !== null && ps >= 0) start = ps;
   if(pe !== null && pe > start) end = pe;
   else if(pl !== null && pl > 0) end = start + pl;
-
   if(!Number.isFinite(start) || start < 0) start = 0;
   if(!Number.isFinite(end) || end <= start) end = start + 15;
   return { previewStart: start, previewEnd: end };
@@ -2600,7 +2564,6 @@ async function importPez(file, silentSelect, skipCache){
   try{
     const zip = await JSZip.loadAsync(file);
     const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
-
     const infoName = names.find(n => /(^|\/)info\.txt$/i.test(n));
     const infoText = infoName ? await zip.files[infoName].async('string') : '';
     const meta = parseInfo(infoText);
@@ -2608,15 +2571,13 @@ async function importPez(file, silentSelect, skipCache){
 
     let jsonNames = [];
     const chartFile = findZipFile(names, meta.chart);
-    if(chartFile && /\.json$/i.test(chartFile)){
-      jsonNames.push(chartFile);
-    }else{
+    if(chartFile && /\.json$/i.test(chartFile)) jsonNames.push(chartFile);
+    else{
       const allJson = names.filter(n => /\.json$/i.test(n));
       if(allJson.length === 1) jsonNames = allJson;
       else jsonNames = allJson.filter(n => /(EZ|HD|IN|AT|SP)/i.test(n));
       if(!jsonNames.length && allJson.length) jsonNames = allJson;
     }
-
     if(!jsonNames.length){
       if(!silentSelect) toast('PEZ 中未找到谱面 JSON');
       return false;
@@ -2627,19 +2588,18 @@ async function importPez(file, silentSelect, skipCache){
     for(const jn of jsonNames){
       const text = await zip.files[jn].async('string');
       let json;
-      try{ json = JSON.parse(text); }
-      catch(e){ continue; }
+      try{ json = JSON.parse(text); }catch(e){ continue; }
       if(!json.judgeLineList) continue;
       if(!firstRpeMeta) firstRpeMeta = json.META || {};
-
       let parsed;
-      try{ parsed = parseRPE(json); }
-      catch(e){ console.warn('RPE parse failed:', jn, e); continue; }
+      try{ parsed = parseRPE(json); }catch(e){ console.warn('RPE parse failed:', jn, e); continue; }
 
       let code = lvInfo.code;
       if(jsonNames.length > 1){
-        const fm = jn.match(/(EZ|HD|IN|AT|SP)/i);
+        const base = jn.split('/').pop();
+        const fm = base.match(/\b(EZ|HD|IN|AT|SP)\b/i);
         if(fm) code = fm[1].toUpperCase();
+        else if(/(^|[^A-Za-z])L([^A-Za-z]|$)/.test(base)) code = 'L';
       }
       if(!code) code = 'IN';
 
@@ -2649,6 +2609,7 @@ async function importPez(file, silentSelect, skipCache){
         if(mlv.level != null) level = mlv.level;
         if(!code && mlv.code) code = mlv.code;
       }
+      if(code === 'SP' && (level == null || level <= 0)) level = 0;
       if(level == null || isNaN(level)) level = DEFAULT_CONST[code] ?? 1;
 
       diffs[code] = { level, constant: level, chart: parsed };
@@ -2668,26 +2629,20 @@ async function importPez(file, silentSelect, skipCache){
     if(audioName){
       const lower = audioName.toLowerCase();
       const bytes = await zip.files[audioName].async('uint8array');
-      const mime = lower.endsWith('.mp3')
-        ? 'audio/mpeg'
-        : lower.endsWith('.ogg')
-          ? 'audio/ogg'
-          : 'audio/wav';
+      const mime = lower.endsWith('.mp3') ? 'audio/mpeg'
+        : lower.endsWith('.ogg') ? 'audio/ogg' : 'audio/wav';
       audioBlob = new Blob([bytes], { type: mime });
     }
-
     let coverBlob = null;
     if(coverName){
       const lower = coverName.toLowerCase();
       const bytes = await zip.files[coverName].async('uint8array');
       const mime = lower.endsWith('.png') ? 'image/png'
-        : lower.endsWith('.webp') ? 'image/webp'
-        : 'image/jpeg';
+        : lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
       coverBlob = new Blob([bytes], { type: mime });
     }
 
     const preview = parsePreviewInfo(meta, firstRpeMeta);
-
     const song = {
       id: 'song_' + encodeURIComponent((meta.name || file.name || 'untitled').toLowerCase()),
       name: meta.name || firstRpeMeta?.name || (file.name ? file.name.replace(/\.pez$/i, '') : 'Untitled'),
@@ -2700,13 +2655,11 @@ async function importPez(file, silentSelect, skipCache){
       diffs
     };
 
-    // 缓存谱面本身（避免 restore 时重复写）
     if(!skipCache && file && file.name){
       await cachePut('pez_' + file.name, file);
     }
 
     const merged = mergeSong(song);
-
     if(!silentSelect){
       renderSongList();
       const avail = DIFF_ORDER.filter(d => merged.diffs[d]);
@@ -2726,136 +2679,136 @@ async function importPez(file, silentSelect, skipCache){
 
 async function discoverChartUrls(){
   const urls = new Set();
-
-  if(location.protocol !== 'file:'){
-    // 1) 优先静态清单 charts/index.json
+  const addPezPath = (raw) => {
+    if(typeof raw !== 'string' || !raw.trim()) return;
+    let value = raw.trim().replace(/\\/g, '/');
+    if(!/\.pez(?:[?#].*)?$/i.test(value)) return;
     try{
-      const r = await fetch('./charts/index.json', { cache: 'no-store' });
-      if(r.ok){
-        const arr = await r.json();
-        if(Array.isArray(arr)){
-          arr.forEach(n => {
-            if(!String(n).toLowerCase().endsWith('.pez')) return;
-            let raw = String(n).replace(/^\.?\//, '');
-            if(raw.startsWith('charts/')) raw = raw.slice('charts/'.length);
-            const encoded = raw.split('/').map(encodeURIComponent).join('/');
-            urls.add('./charts/' + encoded);
-          });
-        }
-      }else{
-        console.warn('charts/index.json 不可读:', r.status);
+      if(/^https?:\/\//i.test(value)){
+        urls.add(value);
+        return;
       }
-    }catch(e){
-      console.warn('fetch charts/index.json failed:', e);
-    }
-
-    // 2) 没有 index.json 时尝试 GitHub API 列目录
-    if(urls.size === 0 && location.hostname.endsWith('github.io')){
-      try{
-        const user = location.hostname.split('.')[0];
-        const pathParts = location.pathname.split('/').filter(Boolean);
-        const repo = pathParts.length ? pathParts[0] : `${user}.github.io`;
-        const api = `https://api.github.com/repos/${user}/${repo}/contents/charts`;
-        const r = await fetch(api);
-        if(r.ok){
-          const files = await r.json();
-          if(Array.isArray(files)){
-            files
-              .filter(f => f.name.toLowerCase().endsWith('.pez'))
-              .forEach(f => {
-                const encoded = f.name.split('/').map(encodeURIComponent).join('/');
-                urls.add('./charts/' + encoded);
-              });
-          }
-        }else{
-          console.warn('GitHub API 列目录失败:', r.status, api);
-        }
-      }catch(e){
-        console.warn('GitHub API 请求失败:', e);
+      value = value.replace(/^\.\//, '').replace(/^\/+/, '');
+      if(value.toLowerCase().startsWith('charts/')) value = value.slice(7);
+      const encoded = value.split('/').map(part => encodeURIComponent(decodeURIComponent(part))).join('/');
+      urls.add(new URL(encoded, PROJECT_CHARTS_URL).href);
+    }catch(err){ console.warn('无效的谱面路径:', raw, err); }
+  };
+  const collect = (value) => {
+    if(typeof value === 'string'){ addPezPath(value); return; }
+    if(Array.isArray(value)){ value.forEach(collect); return; }
+    if(value && typeof value === 'object'){
+      // Common index layouts: {charts:[...]}, {files:[...]}, or a name->metadata map.
+      for(const key of ['charts','files','items','pez','list','data']){
+        if(value[key] != null){ collect(value[key]); return; }
       }
+      for(const field of ['file','filename','fileName','path','url','src']){
+        if(typeof value[field] === 'string') addPezPath(value[field]);
+      }
+      // Some hand-written indexes use PEZ filenames as object keys.
+      Object.entries(value).forEach(([key, child]) => {
+        if(/\.pez$/i.test(key)) addPezPath(key);
+        else if(child && typeof child === 'object') collect(child);
+        else if(typeof child === 'string' && /\.pez(?:[?#].*)?$/i.test(child)) addPezPath(child);
+      });
     }
-  }
+  };
 
-  // 3) 最后回退 default.pez
+  try{
+    const r = await fetch(PROJECT_CHARTS_URL + 'index.json', { cache: 'no-store' });
+    if(r.ok){
+      const data = await r.json();
+      // 仓库当前 index.json 是纯文件名数组，PEZ 与 index.json 同目录。
+      if(Array.isArray(data)){
+        for(const entry of data){
+          if(typeof entry === 'string') addPezPath(entry);
+          else collect(entry);
+        }
+      }else collect(data);
+      console.log('index.json discovered PEZ files:', urls.size);
+    }else console.warn('远程 charts/index.json 不可读:', r.status);
+  }catch(e){ console.warn('读取远程 charts/index.json 失败:', e); }
+
+  // Pages 目录无自动列表能力；若 index 未列出 PEZ，则尝试 GitHub Contents API。
   if(urls.size === 0){
-    urls.add('./charts/default.pez');
+    const apiRoot = 'https://api.github.com/repos/zhangruize12/project4/contents/charts';
+    const queue = [apiRoot];
+    while(queue.length){
+      const api = queue.shift();
+      try{
+        const r = await fetch(api, { headers: { Accept: 'application/vnd.github+json' } });
+        if(!r.ok){ console.warn('GitHub charts API 请求失败:', r.status, api); continue; }
+        const entries = await r.json();
+        if(!Array.isArray(entries)) continue;
+        for(const entry of entries){
+          if(entry.type === 'dir' && entry.url) queue.push(entry.url);
+          else if(entry.type === 'file' && /\.pez$/i.test(String(entry.name))){
+            addPezPath(entry.download_url || entry.html_url || entry.name);
+          }
+        }
+      }catch(e){ console.warn('GitHub charts 目录读取失败:', api, e); }
+    }
   }
-
-  console.log('discovered chart urls:', Array.from(urls));
+  console.log('discovered remote chart urls:', Array.from(urls));
   return Array.from(urls);
 }
 
 async function loadAllCharts(){
-  if(location.protocol === 'file:'){
-    toast('本地 file:// 请直接点「导入谱面」选择 .pez');
-    return;
-  }
+  // Also attempt the hosted project URLs when opened as file://. Browser CORS
+  // policy may still block remote fetches; manual import remains the fallback.
   const urls = await discoverChartUrls();
   let okCount = 0;
-for(const url of urls){
-  try{
-    const resp = await fetch(url, { cache: 'no-store' });
-    if(!resp.ok){
-      console.warn('fetch chart failed:', url, resp.status);
-      continue;
-    }
-    const blob = await resp.blob();
-    const fname = decodeURIComponent(url.split('/').pop());
-    const file = new File([blob], fname, { type: 'application/zip' });
-    const ok = await importPez(file, true);
-    if(ok) okCount++;
-    else console.warn('import chart failed:', url);
-  }catch(e){
-    console.warn('load chart error:', url, e);
+  for(const url of urls){
+    try{
+      const resp = await fetch(url, { cache: 'no-store' });
+      if(!resp.ok){ console.warn('fetch chart failed:', url, resp.status); continue; }
+      const blob = await resp.blob();
+      const fname = decodeURIComponent(url.split('/').pop());
+      const file = new File([blob], fname, { type: 'application/zip' });
+      const ok = await importPez(file, true);
+      if(ok) okCount++; else console.warn('import chart failed:', url);
+    }catch(e){ console.warn('load chart error:', url, e); }
   }
-}
-
-if(okCount === 0){
-  console.warn('未加载任何谱面：检查 charts/index.json、charts/default.pez 或 GitHub API 是否可用');
-}
+  if(okCount > 0){
+    renderSongList();
+    if(S.songs.length && !S.current){
+      const first = S.songs[0];
+      const avail = DIFF_ORDER.filter(d => first.diffs[d]);
+      S.diff = avail.includes(S.diff) ? S.diff : (avail[0] || 'IN');
+      selectSong(first, false);
+    }
+    toast(`已加载/合并 ${okCount} 个谱面`);
+  }else{
+    console.warn('未加载任何谱面：检查 charts/index.json、charts/default.pez 或 GitHub API 是否可用');
+  }
 }
 
 async function restoreCache(){
   const keys = await cacheKeys();
   if(!keys.length) return;
-
-  // 先恢复资源包，再恢复谱面
   keys.sort((a, b) => {
     const ra = a.startsWith('res_zip_') ? 0 : 1;
     const rb = b.startsWith('res_zip_') ? 0 : 1;
     return ra - rb;
   });
-
-  let restoredCharts = 0;
-  let restoredRes = false;
-
+  let restoredCharts = 0, restoredRes = false;
   for(const key of keys){
     const blob = await cacheGetBlob(key);
     if(!blob) continue;
-
     if(key.startsWith('res_zip_')){
       try{
         const zip = await JSZip.loadAsync(blob);
-        const ok = await loadResourcesFromZip(zip);
-        if(ok) restoredRes = true;
-      }catch(e){
-        console.warn('restore res zip failed:', key, e);
-      }
+        if(await loadResourcesFromZip(zip)) restoredRes = true;
+      }catch(e){ console.warn('restore res zip failed:', key, e); }
     }else if(key.startsWith('pez_')){
       const fname = key.slice(4);
       try{
         const file = new File([blob], fname, { type: 'application/zip' });
-        const ok = await importPez(file, true, true);
-        if(ok) restoredCharts++;
-      }catch(e){
-        console.warn('restore pez failed:', key, e);
-      }
+        if(await importPez(file, true, true)) restoredCharts++;
+      }catch(e){ console.warn('restore pez failed:', key, e); }
     }
   }
-
-  if(restoredRes){
-    updateResStatus('缓存资源包已恢复');
-  }
+  if(restoredRes) updateResStatus('缓存资源包已恢复');
   if(restoredCharts > 0){
     renderSongList();
     if(S.songs.length && !S.current){
@@ -2877,39 +2830,37 @@ const noteScaleLabel = document.getElementById('note-scale-label');
 const offsetRange = document.getElementById('offset-range');
 const offsetLabel = document.getElementById('offset-label');
 const bgCoverToggle = document.getElementById('bg-cover-toggle');
+const autoPlayToggle = document.getElementById('auto-play-toggle');
+const apfcIndicatorToggle = document.getElementById('apfc-indicator-toggle');
 
 function refreshSettingsUI(){
   noteScaleRange.value = String(S.noteScale);
   noteScaleLabel.textContent = Math.round(S.noteScale * 100) + '%';
-
   offsetRange.value = String(S.userOffsetMs);
   const sign = S.userOffsetMs > 0 ? '+' : '';
   offsetLabel.textContent = sign + S.userOffsetMs + ' ms';
-
   if(bgCoverToggle) bgCoverToggle.checked = S.bgCoverEnabled;
+  if(autoPlayToggle) autoPlayToggle.checked = S.autoPlay;
+  if(apfcIndicatorToggle) apfcIndicatorToggle.checked = S.showAPFC;
 }
 
 document.getElementById('btn-settings').onclick = () => {
   refreshSettingsUI();
   settingsModal.style.display = 'flex';
 };
-
 document.getElementById('settings-close').onclick = () => {
   settingsModal.style.display = 'none';
 };
-
 noteScaleRange.oninput = () => {
   S.noteScale = Number(noteScaleRange.value);
   localStorage.setItem('pgr_note_scale', String(S.noteScale));
   refreshSettingsUI();
 };
-
 offsetRange.oninput = () => {
   S.userOffsetMs = Number(offsetRange.value);
   localStorage.setItem('pgr_offset_ms', String(S.userOffsetMs));
   refreshSettingsUI();
 };
-
 if(bgCoverToggle){
   bgCoverToggle.onchange = (e) => {
     S.bgCoverEnabled = !!e.target.checked;
@@ -2917,11 +2868,90 @@ if(bgCoverToggle){
     updateGameBg();
   };
 }
+if(autoPlayToggle){
+  autoPlayToggle.onchange = (e) => {
+    if(S.playing){
+      e.target.checked = S.autoPlay;
+      toast('请在选曲界面修改 Auto，设置仅对下一局生效');
+      return;
+    }
+    S.autoPlay = !!e.target.checked;
+    localStorage.setItem('pgr_auto_play', S.autoPlay ? '1' : '0');
+  };
+}
+if(apfcIndicatorToggle){
+  apfcIndicatorToggle.onchange = (e) => {
+    S.showAPFC = !!e.target.checked;
+    localStorage.setItem('pgr_show_apfc', S.showAPFC ? '1' : '0');
+  };
+}
+document.getElementById('clear-cache-btn').onclick = async () => {
+  if(!confirm('清除谱面/资源缓存？成绩会保留。')) return;
+  if(dbPromise){
+    try{ const db = await dbPromise; db.close(); }catch(e){}
+    dbPromise = null;
+  }
+  const req = indexedDB.deleteDatabase(DB_NAME);
+  req.onsuccess = () => { toast('缓存已清除，刷新页面'); location.reload(); };
+  req.onblocked = () => toast('请关闭其他打开此站点的标签页后重试');
+};
 
-document.getElementById('diff-strip').onclick = e => {
+/* 排序交互 */
+document.getElementById('sort-info').onclick = () => {
+  const order = ['diff','name','score'];
+  const idx = order.indexOf(S.sortBy);
+  S.sortBy = order[(idx + 1) % order.length];
+  localStorage.setItem('pgr_sort_by', S.sortBy);
+  renderSongList({ center: true });
+  updateSortUI();
+};
+document.getElementById('sort-dir').onclick = (e) => {
+  e.stopPropagation();
+  S.sortAsc = !S.sortAsc;
+  localStorage.setItem('pgr_sort_asc', S.sortAsc ? '1' : '0');
+  renderSongList({ center: true });
+  updateSortUI();
+};
+
+const diffStripEl = document.getElementById('diff-strip');
+let diffSwipePointer = null;
+let diffSwipePoint = null;
+let diffSwipeMoved = false;
+let suppressDiffClick = false;
+function updateDiffFromPointer(e){
+  diffSwipePoint = { x:e.clientX, y:e.clientY };
+  const target = document.elementFromPoint(e.clientX, e.clientY);
+  const cell = target && target.closest ? target.closest('#diff-strip .cell') : null;
+  if(cell && cell.style.display !== 'none') changeDiff(cell.dataset.diff);
+}
+diffStripEl.addEventListener('pointerdown', e => {
+  if(e.button !== undefined && e.button !== 0) return;
+  diffSwipePointer = e.pointerId;
+  diffSwipeMoved = false;
+  diffSwipePoint = { x:e.clientX, y:e.clientY };
+  try{ diffStripEl.setPointerCapture(e.pointerId); }catch(_){}
+  updateDiffFromPointer(e);
+});
+diffStripEl.addEventListener('pointermove', e => {
+  if(diffSwipePointer !== e.pointerId) return;
+  if(diffSwipePoint && (Math.abs(e.clientX-diffSwipePoint.x)>2 || Math.abs(e.clientY-diffSwipePoint.y)>2)) diffSwipeMoved = true;
+  updateDiffFromPointer(e);
+});
+const finishDiffSwipe = e => {
+  if(diffSwipePointer !== e.pointerId) return;
+  diffSwipePointer = null;
+  suppressDiffClick = diffSwipeMoved;
+  diffSwipePoint = null;
+  diffSwipeMoved = false;
+  try{ diffStripEl.releasePointerCapture(e.pointerId); }catch(_){}
+};
+diffStripEl.addEventListener('pointerup', finishDiffSwipe);
+diffStripEl.addEventListener('pointercancel', finishDiffSwipe);
+diffStripEl.addEventListener('click', e => {
+  if(suppressDiffClick){ suppressDiffClick = false; e.preventDefault(); return; }
   const cell = e.target.closest('.cell');
   if(cell) changeDiff(cell.dataset.diff);
-};
+});
 
 document.getElementById('mirror-tag').onclick = function(){
   S.mirror = !S.mirror;
@@ -2938,23 +2968,16 @@ document.getElementById('btn-random').onclick = () => {
 document.getElementById('start-btn').onclick = () => startGame();
 document.getElementById('pause-btn').onclick = () => togglePause();
 document.getElementById('resume-btn').onclick = () => togglePause(false);
-document.getElementById('restart-btn').onclick = () => {
-  togglePause(false);
-  startGame();
-};
-document.getElementById('auto-btn').onclick = function(){
-  S.autoPlay = !S.autoPlay;
-  this.textContent = 'Auto: ' + (S.autoPlay ? '开' : '关');
-};
+document.getElementById('restart-btn').onclick = () => { S.paused = true; if(S.audio) S.audio.pause(); startGame(); };
 document.getElementById('quit-btn').onclick = () => {
-  S.paused = false;
-  S.playing = false;
+  S.paused = false; S.playing = false;
   if(S.raf) cancelAnimationFrame(S.raf);
   if(S.audio) S.audio.pause();
   document.getElementById('pause-overlay').style.display = 'none';
   document.getElementById('game-screen').style.display = 'none';
   document.getElementById('select-screen').style.display = 'flex';
   updateBestInfo();
+  updateStartBtn();
   if(S.current) startPreview(S.current);
 };
 
@@ -2966,6 +2989,7 @@ document.getElementById('result-back').onclick = () => {
   if(S.raf) cancelAnimationFrame(S.raf);
   if(S.audio) S.audio.pause();
   updateBestInfo();
+  updateStartBtn();
   if(S.current) startPreview(S.current);
 };
 
@@ -2984,6 +3008,7 @@ window.addEventListener('pointerdown', () => {
 }, { passive: true });
 
 window.addEventListener('resize', () => {
+  resizeCanvas();
   updateListPadding();
   if(S.current) centerRowInList(S.current);
 });
@@ -2997,12 +3022,13 @@ async function init(){
   updateRKSDisplay();
   updateBestInfo();
   refreshSettingsUI();
+  updateSortUI();
 
   await restoreCache();
   await loadDefaultResources();
   await loadAllCharts();
 
-  renderSongList();
+  renderSongList({ center: true });
   if(S.songs.length && !S.current){
     const first = S.songs[0];
     const avail = DIFF_ORDER.filter(d => first.diffs[d]);
